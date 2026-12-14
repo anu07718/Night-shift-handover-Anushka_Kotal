@@ -4,7 +4,7 @@ RECEIPT: <paste the receipt from the assessment page here>
 
 A streaming pipeline and a web console for the NOC handover task. The pipeline reads 48 hours of 5-minute cell counters (`kpi_5min.csv`) as a live feed, cleans them, and finds incidents and sleeping cells. The console shows the next shift what happened, can replay the night live, and writes the handover note for you.
 
-- **Live console:** LIVE_URL
+- **Live console:** https://night-shift-handover.onrender.com (Render free tier: the first visit after a quiet spell takes about a minute to wake up)
 - Python 3.10+, standard library only. pandas is used only by the optional cross-check script.
 
 ## How to run
