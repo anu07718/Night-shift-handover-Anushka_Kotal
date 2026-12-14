@@ -2,12 +2,12 @@ RECEIPT: DGP1.eyJ2IjoxLCJyIjoiMjMxMDU1IiwibiI6IkFudXNoa2EgS290YWwiLCJzIjoxNzk3Mj
 
 # 🌙 Night Desk: night shift handover
 
-**A streaming pipeline and an operations console that tell the morning shift what happened to a 480-cell mobile network overnight: what broke, how much traffic flowed, and which cells look healthy but carry nothing.**
+> **Someone forgot to leave the handover note—so Night Desk writes it.**
+> A zero-dependency streaming telecom pipeline and Day/Night operations console that turns 278,059 noisy 5-minute reports across 480 cells into site outages, sleeping-cell evidence, ~0.1s checkpointed change diffs, interactive morning triage, and a full printable PDF report.
 
-**Live console:** https://night-shift-handover.onrender.com
-(Render free tier: the first visit after a quiet spell takes about a minute to wake up.)
-
-**Plain-language report:** [`docs/REPORT.md`](docs/REPORT.md) · [PDF](docs/Project_Report.pdf)
+- **Live console:** https://night-shift-handover.onrender.com *(Render free tier: first visit after idle takes ~1 min to wake)*
+- **Plain-language report:** [`docs/REPORT.md`](docs/REPORT.md) · [`docs/Project_Report.pdf`](docs/Project_Report.pdf)
+- **Full data & charts PDF:** [`docs/Full_Report.pdf`](docs/Full_Report.pdf) *(every reading, KPI, timeline, traffic graph, sleeping-cell chart, 480-cell map, and handover note)*
 
 ![Night Desk overview](docs/img/overview.png)
 
@@ -80,6 +80,7 @@ You can also open `console/index.html` straight from disk. Everything works exce
 | `python tools/crosscheck.py` | Recomputes A1–A4 with pandas and compares them with the pipeline (needs `pip install pandas`) |
 | `python tools/verify_change.py` | Checks the incremental change request against a full re-run over a merged feed |
 | `python tools/bench.py` | Measures rows/second with 1, 2 and 4 workers and writes `out/bench.json` |
+| `python tools/export_pdf.py` | Exports the full console report (all readings, charts, graphs, map, scorecard) to `docs/Full_Report.pdf` |
 | `python -m nightshift.pipeline --workers 1` | Runs with a different number of workers |
 | `python -m nightshift.pipeline --set incident_min_intervals=3` | Changes any rule for one run (see [Change request](#change-request)) |
 | `python -m nightshift.pipeline --rate 5000` | Throttles the feed to 5,000 rows/second, like a real live feed |
@@ -180,13 +181,13 @@ The five are far apart from everything else. Even with the thresholds loosened t
 
 | | |
 |---|---|
-| **Situation report**: the night in one sentence, plus A1–A5 as tiles. Click a sleeping cell to open it. | **The night at a glance**: every site with an event on one 48-hour line. Outages, sleeping cells, maintenance windows, decommissionings and night-time shading in India. |
-| **Incidents**: filter to unplanned, planned or all; each row shows each cell's own down span and any window it overlaps but escapes; export to CSV. | **Detail drawer**: click any incident, cell, timeline mark or map row. You get the site's three cells side by side around the outage, the cell's 48 h status and traffic, availability, drop-call rate and PRB. |
-| **Sleeping-cell evidence**: a chart of today against yesterday with the silent stretch marked, the GB that went missing, and proof that availability was 300 s while users and bytes were 0. | **Cell map**: 480 cells × 576 intervals with status and traffic views, maintenance windows outlined, sorting (including least available first), vendor and cluster filters, and search. |
-| **Traffic and cells down**: network GB per 5 minutes, and how many cells were down at each moment. | **Live replay**: streams the real pipeline from the server with Server-Sent Events. A feed clock and progress bar advance, and incidents and sleepers appear the moment the workers confirm them. |
-| **Rule lab**: change a rule (R2–R7), and the server re-runs the pipeline and shows exactly which answers move. | **Scorecard**: availability, down time, unplanned outages, traffic, drop-call rate and PRB per vendor and per cluster, with the weakest values flagged. |
-| **Handover note**: Markdown with checkboxes, sleepers first and outages from biggest to smallest. Copy, download or print it. | **Light and dark themes**: the dark "night desk" and a light "day desk" for the morning shift. It follows your system setting, switches with the sun/moon button or `T`, and remembers your choice. |
-| **UTC ↔ IST** switch everywhere. | Keyboard shortcuts (`/` `U` `T` `C` `R` `1–9` `Esc` `?`) and a phone-friendly layout. |
+| **Situation report & quick actions**: the night in one sentence, animated A1–A5 tiles (click any tile to jump to its section), clickable sleeping-cell chips, and one-click **Full Report PDF**. | **The night at a glance**: every site with an event on one 48-hour line, live hover crosshair, outages, sleeping cells, maintenance windows, decommissionings, and IST night shading. |
+| **Command palette (`/` or `Ctrl+K`)**: spotlight search across all 480 cells, sites, incidents, sleeping cells, vendor/cluster scopes, and console actions with `↑`/`↓`/`Enter`. | **Scorecard cross-filtering**: availability, down time, unplanned outages, traffic, drop-call rate and PRB per vendor/cluster. **Click any row** to scope Timeline, Incidents, Sleeping cells, and Map to that vendor or cluster. |
+| **Incidents**: filter by unplanned/planned/all, live text search, sortable columns (`Site`, `Start`, `Duration`, `Cells down`), triage badges, and CSV export. | **Detail drawer**: click any incident, cell, timeline mark or map row. Inspect the site's 3 cells side by side, hoverable 48-h status strips, traffic sparkline, and inline handover triage status/notes. |
+| **Sleeping-cell evidence**: area-shaded today vs. dashed yesterday chart with silent stretch highlighted, missing GB, and live triage status badge. | **Cell map**: 480 cells × 576 intervals with status and 10-step traffic views, maintenance windows, sorting, vendor/cluster filters, search, and clear-highlight control. |
+| **Traffic slicer & cells down**: drag-select across the 48-h area graph (or pick *Full 48 h*, *Day 1*, *Day 2*, *Night 1/2 IST*) for live slice GB, peak, avg, max cells down, and incident count. | **Live replay**: streams the real pipeline from the server with SSE. A pulsing indicator, feed clock, and progress bar advance as incidents and sleepers confirm in real time. |
+| **Rule lab & presets**: one-click preset chips (*3-slot incident*, *Binary GiB*, *Ignore missing gaps*, *Strict 2h sleeper*) or custom overrides on `serve.py`. | **Interactive handover triage & note**: clickable checklist (`Open` → `Investigating` → `Ticket raised` → `Resolved`) + inline notes persisted in `localStorage` and synced with the Detail Drawer. Export live `[x]` Markdown, **Copy Slack brief**, print, or save **Full Report PDF**. |
+| **Day & Night Desk themes (`T`)**: glassmorphic dark Night Desk and clean editorial light Day Desk, synced to system preference, plus **UTC ↔ IST** (`U`), mobile section pills, and shortcuts (`?`). | |
 
 <img src="docs/img/overview-light.png" alt="Light theme (day desk)">
 
@@ -196,12 +197,12 @@ The five are far apart from everything else. Even with the thresholds loosened t
 
 ## What makes it different
 
-- **It answers the brief's real question.** "Nobody left a handover note", so the console *writes one*: prioritised, with checkboxes, ready to paste.
+- **It closes the loop from detection to morning triage.** "Nobody left a handover note", so Night Desk generates an interactive triage checklist (synced with the Detail Drawer and persisted in `localStorage`) with one-click **Markdown**, **Slack brief**, and **Full Report PDF** exports.
 - **It really is live.** The same streaming pipeline can be replayed against the feed in the browser. You watch incidents get confirmed two hours of feed time after they start, exactly as R2 forces in real life.
 - **The change request is applied incrementally.** Late rows and a new rule are applied from a checkpoint in about 0.1 s: 0 feed rows re-read, 36 of 480 cells re-processed. A full re-run proves the result is identical.
-- **Every rule is a dial, not a rewrite.** You can change any rule from the CLI (`--set`), from the rule lab, or through `GET /api/whatif`, and see the effect on the answers in under a second.
-- **Evidence, not just a list.** Every sleeping cell comes with its own today-against-yesterday chart. Every outage shows the site's three cells side by side.
-- **Checked three ways.** The streaming result, a pandas batch recomputation and the live replay all agree, for any number of workers.
+- **Every rule is a dial, not a rewrite.** You can change any rule from the CLI (`--set`), from the Rule Lab presets, or through `GET /api/whatif`, and see the effect on the answers in under a second.
+- **Cross-filtered evidence, not just lists.** Click a vendor or cluster in the Scorecard to scope the entire console, drag-slice the traffic curve, inspect today-vs-yesterday sleeping-cell charts, or jump anywhere with `Ctrl+K` / `/`.
+- **Checked four ways.** The streaming result (for any worker count), a pandas batch recomputation, live replay, and `tools/verify_change.py` (merged-feed full re-run) all match.
 - **Zero dependencies.** The pipeline and server use only the Python standard library, and the console is one HTML file.
 
 <img src="docs/img/rule-lab.png" alt="Rule lab">
@@ -342,6 +343,7 @@ tests/test_rules.py      rule tests
 tools/crosscheck.py      independent pandas check of A1-A4
 tools/bench.py           throughput benchmark
 tools/verify_change.py   incremental change request vs a full re-run
-docs/                    plain-language report (MD + PDF) and screenshots
+tools/export_pdf.py      exports the full console report (readings, charts, graphs) to PDF
+docs/                    plain-language report (MD + PDF), Full_Report.pdf, and screenshots
 render.yaml              Render deployment (free Python web service)
 ```

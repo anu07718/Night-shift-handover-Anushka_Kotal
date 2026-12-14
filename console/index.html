@@ -154,11 +154,11 @@
   .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; letter-spacing: -.1px; white-space: nowrap; }
   .brand svg { width: 28px; height: 28px; flex-shrink: 0; }
   .brand small { display: block; font: 10px var(--mono); color: var(--text-3); letter-spacing: 1.4px; font-weight: 500; text-transform: uppercase; margin-top: 1px; }
-  .shift { color: var(--text-2); font: 11.5px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px;
+  .shift { color: var(--text-2); font: 11.5px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 270px;
            padding: 4px 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--line); }
   .spacer { flex: 1; min-width: 4px; }
   .top-find { position: relative; display: flex; align-items: center; }
-  .top-find input { width: 150px; padding: 5px 26px 5px 10px; font-size: 12.5px; border-radius: 8px; background: var(--surface-2); }
+  .top-find input { width: 132px; padding: 5px 24px 5px 10px; font-size: 12.5px; border-radius: 8px; background: var(--surface-2); }
   .top-find kbd { position: absolute; right: 7px; pointer-events: none; font-size: 10px; padding: 0 4px; }
   .chip { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border-radius: 99px; border: 1px solid var(--line);
           background: var(--surface-2); font-size: 12px; color: var(--text-2); white-space: nowrap; }
@@ -185,7 +185,7 @@
   nav.side a.active .n { background: var(--surface); color: var(--brand); border-color: rgba(61, 214, 198, .35); }
   nav.side .foot { margin-top: 16px; padding: 11px 12px; border-radius: var(--r-sm); background: var(--surface-2); border: 1px solid var(--line); color: var(--text-3); font-size: 11.5px; line-height: 2; }
   main { padding: 24px 30px 90px; max-width: 1520px; width: 100%; }
-  @media (max-width: 1240px) { .shift { display: none; } }
+  @media (max-width: 1360px) { .shift { display: none; } }
   @media (max-width: 1100px) {
     .layout { grid-template-columns: minmax(0, 1fr); }
     nav.side, .top-find { display: none; }
@@ -418,12 +418,66 @@
             opacity: 0; pointer-events: none; transform: translateY(8px); transition: opacity .2s, transform .2s; }
   .topbtn.show { opacity: 1; pointer-events: auto; transform: none; }
 
+  /* ---------- interactive wow layer */
+  .tile.interactive { cursor: pointer; transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
+  .tile.interactive:hover { transform: translateY(-2px); border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand-soft), var(--card-shadow); }
+  .scopebar { display: none; align-items: center; gap: 10px; padding: 9px 14px; margin-bottom: 16px; border-radius: var(--r-sm);
+              border: 1px solid var(--planned); background: var(--planned-soft); font-size: 13px; box-shadow: var(--tile-shadow); }
+  .scopebar.show { display: flex; flex-wrap: wrap; }
+  th.sort { cursor: pointer; user-select: none; }
+  th.sort:hover { color: var(--text); }
+  th.sort.on { color: var(--brand); }
+  tr.score-row { cursor: pointer; transition: background-color .12s; }
+  tr.score-row:hover td { background: var(--surface-2); }
+  tr.score-row.scoped td { background: var(--brand-soft); }
+  tr.score-row.scoped td:first-child { box-shadow: inset 3px 0 0 var(--brand); }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .presets button { padding: 4px 10px; font-size: 12px; border-radius: 99px; background: var(--surface-2); }
+  .presets button:hover { border-color: var(--brand); color: var(--brand); }
+  .range-stats { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 8px 12px; margin: 8px 0 6px;
+                 border-radius: var(--r-sm); background: var(--surface-2); border: 1px solid var(--line); font-size: 12.5px; }
+  .cmd-btn { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; font-size: 12.5px; color: var(--text-2);
+             background: var(--surface-2); border: 1px solid var(--line); border-radius: 9px; }
+  .cmd-btn:hover { color: var(--text); border-color: var(--brand); }
+  .cmd-modal { position: fixed; inset: 0; display: none; place-items: start center; padding-top: min(12vh, 110px); z-index: 75;
+               background: var(--scrim); backdrop-filter: blur(5px); }
+  .cmd-modal.open { display: grid; }
+  .cmd-box { width: min(600px, 94vw); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r);
+             box-shadow: 0 28px 70px var(--shadow); overflow: hidden; }
+  .cmd-in { width: 100%; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: var(--surface);
+            padding: 14px 16px; font-size: 14.5px; color: var(--text); outline: none; }
+  .cmd-list { max-height: 360px; overflow: auto; padding: 6px; }
+  .cmd-item { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 9px; cursor: pointer; font-size: 13px; }
+  .cmd-item:hover, .cmd-item.on { background: var(--brand-soft); }
+  .cmd-item .ck { font: 600 10px var(--mono); text-transform: uppercase; letter-spacing: .8px; padding: 2px 7px; border-radius: 99px;
+                  background: var(--surface-2); border: 1px solid var(--line); color: var(--text-2); flex-shrink: 0; }
+  .cmd-item.on .ck { border-color: var(--brand); color: var(--brand); }
+  .cmd-item .cm { margin-left: auto; font: 11.5px var(--mono); color: var(--text-3); }
+  .cmd-foot { display: flex; justify-content: space-between; padding: 8px 14px; border-top: 1px solid var(--line); background: var(--surface-2); font-size: 11.5px; color: var(--text-3); }
+  .chip.live-run .dot { background: var(--brand); animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 var(--brand-soft); } 70% { box-shadow: 0 0 0 7px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+  @media (max-width: 1100px) { .cmd-btn { display: none; } }
+
   @media print {
-    body { background: #fff; color: #000; }
-    .top, nav.side, .mob-nav, .topbtn, main > section:not(#sec-note), #sec-data, #triageWrap, .scrim, .drawer, #tip, .toast { display: none !important; }
-    .layout { display: block; } main { padding: 0; }
-    #sec-note { border: 0; background: #fff; box-shadow: none; } #sec-note .row { display: none; }
-    pre.note { display: block !important; max-height: none; background: #fff; color: #000; border: 0; font-size: 11px; }
+    @page { size: A4; margin: 12mm; }
+    body { background: #fff !important; color: #0f172a !important; }
+    .chrome, .top, nav.side, .mob-nav, .topbtn, .scrim, .drawer, .modal, .cmd-modal, #tip, .toast { display: none !important; }
+    .layout { display: block !important; }
+    main { padding: 0 !important; max-width: none !important; }
+    body:not(.print-full) main > section:not(#sec-note), body:not(.print-full) #sec-data, body:not(.print-full) #triageWrap, body:not(.print-full) .viewbar, body:not(.print-full) .scopebar { display: none !important; }
+    body:not(.print-full) #sec-note { border: 0; background: #fff; box-shadow: none; }
+    body:not(.print-full) #sec-note .row { display: none !important; }
+    body:not(.print-full) pre.note { display: block !important; max-height: none; background: #fff; color: #000; border: 0; font-size: 11px; }
+    body.print-full #sec-live, body.print-full #sec-lab, body.print-full #triageWrap,
+    body.print-full .hero-actions, body.print-full .sh .row, body.print-full .sh select, body.print-full .sh button,
+    body.print-full #clearPin, body.print-full #rangeReset, body.print-full #viewBack, body.print-full #scopeClear { display: none !important; }
+    body.print-full section { box-shadow: none !important; border: 1px solid #cbd5e1 !important; margin-bottom: 14px !important; padding: 14px 16px !important; break-inside: avoid-page; }
+    body.print-full #sec-incidents, body.print-full #sec-sleep, body.print-full #sec-map, body.print-full #sec-change, body.print-full #sec-note { break-inside: auto; }
+    body.print-full .tile, body.print-full .card, body.print-full .cr-box, body.print-full #netChart, body.print-full #downChart { break-inside: avoid; }
+    body.print-full .scroll, body.print-full .mapwrap { max-height: none !important; overflow: visible !important; border: 0 !important; }
+    body.print-full #map, body.print-full #mapAxis { max-width: 100% !important; height: auto !important; }
+    body.print-full pre.note { display: block !important; max-height: none !important; overflow: visible !important; font-size: 10.5px; }
+    body.print-full .stars { display: none !important; }
   }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
 </style>
@@ -437,7 +491,7 @@
   </div>
   <div class="shift" id="shift"></div>
   <div class="spacer"></div>
-  <div class="top-find"><input type="search" id="topFind" placeholder="Jump to cell…" list="cellList" aria-label="Jump to cell or site"><kbd>/</kbd></div>
+  <button class="cmd-btn" id="cmdBtn" title="Search cells, incidents & actions (/ or Ctrl+K)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search or run…</span><kbd>/</kbd></button>
   <span class="chip" id="srvChip" title="Live replay and the rule lab need python serve.py"><span class="dot"></span><span>static copy</span></span>
   <span class="seg" id="viewSeg" title="Which night to show (C)" hidden><button data-v="before">Original</button><button data-v="after">After change</button></span>
   <span class="seg" id="tzSeg" title="Time zone (U)"><button data-tz="UTC" class="on">UTC</button><button data-tz="IST">IST</button></span>
@@ -478,6 +532,7 @@
 
   <main>
     <div class="viewbar" id="viewbar"><b>After the change request.</b><span class="muted" id="viewbarText"></span><span class="spacer"></span><button id="viewBack">Show original night</button></div>
+    <div class="scopebar" id="scopeBar"><b id="scopeText"></b><span class="muted" id="scopeSub"></span><span class="spacer"></span><button id="scopeClear">Clear scope filter</button></div>
     <section class="hero" id="sec-summary">
       <svg class="stars" id="stars" aria-hidden="true"></svg>
       <div class="hero-top">
@@ -555,7 +610,13 @@
     </section>
 
     <section id="sec-traffic">
-      <div class="sh"><div><h2>Network traffic and cells down</h2><p>Downlink volume across all cells per 5 minutes (R3), and below it how many cells were down at that moment. Hover for values.</p></div></div>
+      <div class="sh">
+        <div><h2>Network traffic and cells down</h2><p>Downlink volume across all cells per 5 minutes (R3), and below it how many cells were down. Drag across the traffic chart or pick a preset window to inspect a slice.</p></div>
+        <div class="row" id="rangeSeg">
+          <span class="seg"><button data-r="all" class="on">Full 48 h</button><button data-r="d1">Day 1</button><button data-r="d2">Day 2</button><button data-r="n1">Night 1 IST</button><button data-r="n2">Night 2 IST</button></span>
+        </div>
+      </div>
+      <div class="range-stats" id="rangeStats"></div>
       <div id="netChart"></div>
       <div id="downChart" style="margin-top:6px"></div>
     </section>
@@ -578,6 +639,7 @@
       <div class="sh"><div><h2>Rule lab</h2><p>Change a rule and the server re-runs the whole pipeline with it, then shows what moves. This is how the change request (A6, A7) gets answered in seconds.</p></div></div>
       <div class="lab">
         <form id="labForm" onsubmit="return false">
+          <div class="presets" id="labPresets"></div>
           <div id="labFields"></div>
           <div class="row" style="margin-top:14px"><button class="primary" id="labRun">Run with these rules</button><button type="button" id="labReset">Reset</button></div>
         </form>
@@ -601,7 +663,8 @@
           <button id="noteCopy">Copy .md</button>
           <button id="noteSlack">Copy Slack brief</button>
           <button id="noteDl">Download .md</button>
-          <button id="notePrint">Print</button>
+          <button id="notePrint">Print note</button>
+          <button id="fullPdfBtn" class="primary">Full Report PDF</button>
         </div>
       </div>
       <div id="triageWrap">
@@ -636,9 +699,16 @@
 <aside class="drawer" id="drawer" aria-hidden="true" aria-label="Details"><div class="dh"><div style="flex:1"><div class="eyebrow" id="dEyebrow"></div><h3 id="dTitle"></h3><div class="muted" id="dSub" style="font-size:12.5px"></div></div><button id="dClose" aria-label="Close">✕</button></div><div class="db" id="dBody"></div></aside>
 <div class="modal" id="help"><div>
   <h3 style="margin:0 0 10px">Keyboard shortcuts</h3>
-  <table><tr><td><kbd>/</kbd></td><td>Find a cell or site</td></tr><tr><td><kbd>U</kbd></td><td>Switch UTC ↔ IST</td></tr><tr><td><kbd>T</kbd></td><td>Switch light ↔ dark theme</td></tr><tr><td><kbd>C</kbd></td><td>Show the night as it was, or after the change request</td></tr><tr><td><kbd>R</kbd></td><td>Start / stop live replay</td></tr>
+  <table><tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Open quick command palette</td></tr><tr><td><kbd>/</kbd></td><td>Find a cell or site</td></tr><tr><td><kbd>U</kbd></td><td>Switch UTC ↔ IST</td></tr><tr><td><kbd>T</kbd></td><td>Switch light ↔ dark theme</td></tr><tr><td><kbd>C</kbd></td><td>Show the night as it was, or after the change request</td></tr><tr><td><kbd>R</kbd></td><td>Start / stop live replay</td></tr>
   <tr><td><kbd>1</kbd>–<kbd>9</kbd></td><td>Jump to a section</td></tr><tr><td><kbd>Esc</kbd></td><td>Close panel</td></tr><tr><td><kbd>?</kbd></td><td>This help</td></tr></table>
   <div style="text-align:right;margin-top:12px"><button id="helpClose">Close</button></div></div></div>
+<div class="cmd-modal" id="cmdModal" aria-hidden="true">
+  <div class="cmd-box" role="dialog" aria-label="Quick command palette">
+    <input type="search" class="cmd-in" id="cmdIn" placeholder="Type a cell, site, incident, vendor, cluster, or action…" aria-label="Search commands and items">
+    <div class="cmd-list" id="cmdList"></div>
+    <div class="cmd-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> navigate · <kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span></div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 <button class="topbtn" id="topBtn" aria-label="Back to top">↑ Top</button>
 <div id="tip"></div>
@@ -665,7 +735,7 @@ const readColors = () => Object.assign(C, { up: css('--up'), down: css('--critic
   surface: css('--surface'), surface2: css('--surface-2'), night: css('--night'), good: css('--good'),
   alertText: css('--alert-text'), winFill: css('--win-fill') });
 readColors();
-let TZ = 'UTC', SERVER = false;
+let TZ = new URLSearchParams(location.search).get('tz') === 'IST' ? 'IST' : 'UTC', SERVER = false;
 const ivOf = iso => Math.round((Date.parse(iso) - T0) / STEP);
 const p2 = n => String(n).padStart(2, '0');
 const fmt = (ms, withDate = true) => {
@@ -723,7 +793,7 @@ const incPill = i => i.planned ? pill(C.planned, 'planned · ' + esc(i.ticket), 
 
 // ================================================================ header + hero
 function renderHeader() {
-  $('shift').textContent = `${fmt(T0)} → ${fmt(T0 + NI * STEP)} ${TZ} · ${D.cells.length} cells · ${NI} intervals`;
+  $('shift').textContent = `${fmt(T0)} → ${fmt(T0 + NI * STEP)} ${TZ} · ${D.cells.length} cells`;
   $('nInc').textContent = unplanned.length; $('nSleep').textContent = D.sleeping.length;
 }
 function stars() {
@@ -738,14 +808,37 @@ function spark(values, w = 160, h = 30, color = C.series) {
   for (let i = 0, k = 0; i < values.length; i += step, k++) d += (k ? 'L' : 'M') + (i / (values.length - 1) * w).toFixed(1) + ',' + (h - 2 - values[i] / max * (h - 4)).toFixed(1);
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="${d}" fill="none" stroke="${color}" stroke-width="1.6"/></svg>`;
 }
+let scope = { vendor: '', cluster: '' };
+const inScope = obj => {
+  const v = obj.vendor || (cellById[obj.cell_id]?.vendor), cl = obj.cluster || (cellById[obj.cell_id]?.cluster);
+  return (!scope.vendor || v === scope.vendor) && (!scope.cluster || cl === scope.cluster);
+};
+function setScope(next) {
+  scope = { vendor: next.vendor || '', cluster: next.cluster || '' };
+  vendorF = scope.vendor; clusterF = scope.cluster;
+  $('vendorF').value = vendorF; $('clusterF').value = clusterF;
+  renderScopeBar(); renderTimeline(); renderInc(); renderSleep(); renderMap(); renderScore();
+}
+function renderScopeBar() {
+  const bar = $('scopeBar'), on = !!(scope.vendor || scope.cluster);
+  bar.classList.toggle('show', on);
+  if (!on) return;
+  const parts = [scope.vendor ? `vendor ${scope.vendor}` : '', scope.cluster ? `cluster ${scope.cluster}` : ''].filter(Boolean);
+  const cnt = D.cells.filter(c => inScope(c)).length;
+  $('scopeText').textContent = `Scoped to ${parts.join(' · ')}`;
+  $('scopeSub').textContent = `${cnt} cells · ${D.incidents.filter(inScope).length} incidents · ${D.sleeping.filter(inScope).length} sleepers shown across Timeline, Incidents, Sleeping & Map`;
+}
+let heroAnimated = false;
 function renderHero() {
   const A = D.answers, Q = D.quality;
   const worst = [...unplanned].sort((a, b) => b.minutes * b.cells.length - a.minutes * a.cells.length)[0];
   $('heroEyebrow').textContent = `${VIEW === 'after' ? 'After the change request' : 'Situation report'} · ${fmt(T0)} – ${fmt(T0 + NI * STEP)} ${TZ}`;
   $('heroActions').innerHTML = `<button class="ghost" data-go="#sec-sleep">Inspect sleepers (${D.sleeping.length})</button>`
     + (CHG ? `<button class="ghost" data-go="#sec-change">Change request (A6·A7)</button>` : '')
+    + `<button class="ghost" id="heroPdfBtn">Full Report PDF</button>`
     + `<button class="primary" data-go="#sec-note">Handover note →</button>`;
-  $('heroActions').querySelectorAll('button').forEach(b => b.onclick = () => document.querySelector(b.dataset.go)?.scrollIntoView());
+  $('heroActions').querySelectorAll('button[data-go]').forEach(b => b.onclick = () => document.querySelector(b.dataset.go)?.scrollIntoView());
+  $('heroPdfBtn').onclick = () => exportFullPdf();
   $('headline').innerHTML = `<em>${unplanned.length}</em> unplanned outages, <em>${D.sleeping.length}</em> cells that look healthy but carry nothing, and <em>${n0(A.A2_total_traffic_gb)} GB</em> delivered.`;
   $('lede').innerHTML = `${planned.length} more outages happened inside approved maintenance.` + (worst ? ` The biggest unplanned one hit <b>${worst.site_id}</b> (${worst.cells.length} cell${worst.cells.length > 1 ? 's' : ''} for ${dur(worst.minutes)}).` : '')
     + ` Every sleeper went quiet while the same cell was busy at that hour the day before. Deal with those first: they will never raise an alarm on their own.`;
@@ -756,14 +849,30 @@ function renderHero() {
     return `<span class="delta ${diff < 0 ? 'neg' : 'pos'}">${s}</span>`;
   };
   const B = CHG && CHG.before;
-  $('tiles').innerHTML = [
-    [VIEW === 'after' ? 'Clean readings · after' : 'A1 · Clean readings', n0(A.A1_clean_readings) + (B ? dChip(A.A1_clean_readings, B.A1) : ''), `${n0(Q.rows_read)} rows in, ${n0(Q.duplicate_rows_dropped)} duplicates dropped`, ''],
-    [VIEW === 'after' ? 'A6 · Traffic after change' : 'A2 · Traffic', `${n2(A.A2_total_traffic_gb)} <small>GB</small>` + (B ? dChip(A.A2_total_traffic_gb, B.A2, ' GB', 2) : ''), spark(D.network_gb), ''],
-    [VIEW === 'after' ? 'A7 · Unplanned after change' : 'A3 · Unplanned incidents', A.A3_unplanned_incidents + (B ? dChip(A.A3_unplanned_incidents, B.A3) : ''), `of ${D.incidents.length} site incidents · ${planned.length} planned`, 'alert'],
-    [VIEW === 'after' ? 'Mean PRB · after' : 'A4 · Mean PRB', `${n2(A.A4_mean_prb_pct)} <small>%</small>`, `${n0(Q.prb_empty)} empty values left out`, ''],
-  ].map(([k, v, d, cls]) => `<div class="tile ${cls}"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d}</div></div>`).join('')
+  const items = [
+    [VIEW === 'after' ? 'Clean readings · after' : 'A1 · Clean readings', `<span data-anim="${A.A1_clean_readings}" data-dec="0">${n0(A.A1_clean_readings)}</span>` + (B ? dChip(A.A1_clean_readings, B.A1) : ''), `${n0(Q.rows_read)} rows in, ${n0(Q.duplicate_rows_dropped)} duplicates dropped`, 'interactive', '#sec-data'],
+    [VIEW === 'after' ? 'A6 · Traffic after change' : 'A2 · Traffic', `<span data-anim="${A.A2_total_traffic_gb}" data-dec="2">${n2(A.A2_total_traffic_gb)}</span> <small>GB</small>` + (B ? dChip(A.A2_total_traffic_gb, B.A2, ' GB', 2) : ''), spark(D.network_gb), 'interactive', '#sec-traffic'],
+    [VIEW === 'after' ? 'A7 · Unplanned after change' : 'A3 · Unplanned incidents', `<span data-anim="${A.A3_unplanned_incidents}" data-dec="0">${A.A3_unplanned_incidents}</span>` + (B ? dChip(A.A3_unplanned_incidents, B.A3) : ''), `of ${D.incidents.length} site incidents · ${planned.length} planned`, 'alert interactive', '#sec-incidents'],
+    [VIEW === 'after' ? 'Mean PRB · after' : 'A4 · Mean PRB', `<span data-anim="${A.A4_mean_prb_pct}" data-dec="2">${n2(A.A4_mean_prb_pct)}</span> <small>%</small>`, `${n0(Q.prb_empty)} empty values left out`, 'interactive', '#sec-score'],
+  ];
+  $('tiles').innerHTML = items.map(([k, v, d, cls, go]) => `<div class="tile ${cls}" data-go="${go}" tabindex="0" role="button"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d}</div></div>`).join('')
   + `<div class="tile cells warn" style="grid-column: span 2"><div class="k">A5 · Sleeping cells (${A.A5_sleeping_cells.length})</div><div class="v">${A.A5_sleeping_cells.map(c => `<a class="cell-chip" data-cell="${c}" tabindex="0">${c}</a>`).join('') || '—'}</div><div class="d">Always available, zero users and zero bytes, while busy at the same time yesterday. Click a chip to inspect.</div></div>`;
   $('tiles').querySelectorAll('a[data-cell]').forEach(a => { a.onclick = () => openCell(a.dataset.cell); a.onkeydown = e => { if (e.key === 'Enter') openCell(a.dataset.cell); }; });
+  $('tiles').querySelectorAll('.tile[data-go]').forEach(t => {
+    t.onclick = () => document.querySelector(t.dataset.go)?.scrollIntoView();
+    t.onkeydown = e => { if (e.key === 'Enter') document.querySelector(t.dataset.go)?.scrollIntoView(); };
+  });
+  if (!heroAnimated && !document.body.classList.contains('print-full') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    heroAnimated = true;
+    const t0 = performance.now(), durMs = 450;
+    const nums = [...$('tiles').querySelectorAll('[data-anim]')];
+    const step = now => {
+      const p = Math.min(1, (now - t0) / durMs), ease = 1 - Math.pow(1 - p, 3);
+      nums.forEach(el => { const target = +el.dataset.anim, dec = +el.dataset.dec, val = target * ease; el.textContent = dec ? n2(val) : n0(val); });
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
 }
 
 // ================================================================ timeline (night at a glance)
@@ -771,10 +880,10 @@ let tlFilter = 'all';
 function lanes() {
   const L = {};
   const add = (site, ev) => (L[site] = L[site] || { site, ev: [] }).ev.push(ev);
-  D.incidents.forEach(i => add(i.site_id, { kind: i.planned ? 'planned' : 'unplanned', s: ivOf(i.start), e: ivOf(i.end), inc: i }));
-  D.sleeping.forEach(s => add(s.site_id, { kind: 'sleep', s: ivOf(s.start), e: ivOf(s.end), sl: s }));
-  D.maintenance.forEach(w => add(w.site_id, { kind: 'window', s: ivOf(w.start), e: ivOf(w.end), w }));
-  decomCells.forEach(c => add(c.site, { kind: 'decom', s: ivOf(c.decommissioned_at), e: ivOf(c.decommissioned_at), cell: c }));
+  D.incidents.filter(inScope).forEach(i => add(i.site_id, { kind: i.planned ? 'planned' : 'unplanned', s: ivOf(i.start), e: ivOf(i.end), inc: i }));
+  D.sleeping.filter(inScope).forEach(s => add(s.site_id, { kind: 'sleep', s: ivOf(s.start), e: ivOf(s.end), sl: s }));
+  D.maintenance.filter(w => { const c = cellById[w.site_id + '-1']; return !c || inScope(c); }).forEach(w => add(w.site_id, { kind: 'window', s: ivOf(w.start), e: ivOf(w.end), w }));
+  decomCells.filter(inScope).forEach(c => add(c.site, { kind: 'decom', s: ivOf(c.decommissioned_at), e: ivOf(c.decommissioned_at), cell: c }));
   const keep = { all: () => true, unplanned: e => e.kind === 'unplanned', sleep: e => e.kind === 'sleep', planned: e => e.kind === 'planned' || e.kind === 'window' }[tlFilter];
   const rows = Object.values(L).filter(r => r.ev.some(keep));
   const rank = r => r.ev.some(e => e.kind === 'unplanned') ? 0 : r.ev.some(e => e.kind === 'sleep') ? 1 : r.ev.some(e => e.kind === 'planned') ? 2 : r.ev.some(e => e.kind === 'window') ? 3 : 4;
@@ -805,7 +914,16 @@ function renderTimeline() {
     g += '</g>';
   });
   if (!rows.length) g += `<text x="${W / 2}" y="${m.t + 16}" text-anchor="middle" fill="${C.text2}">Nothing to show for this filter.</text>`;
-  host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Timeline of incidents, sleeping cells and maintenance windows by site">${g}</svg>`;
+  host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Timeline of incidents, sleeping cells and maintenance windows by site">${g}<line id="tlCross" y1="${m.t - 4}" y2="${H}" stroke="${C.brand}" stroke-dasharray="3 2" opacity="0" pointer-events="none"/><text id="tlCrossLbl" y="${m.t - 10}" fill="${C.brand}" font-size="10" font-family="ui-monospace,Menlo,monospace" text-anchor="middle" opacity="0" pointer-events="none"></text></svg>`;
+  const svgEl = host.querySelector('svg'), tCross = $('tlCross'), tLbl = $('tlCrossLbl');
+  svgEl.addEventListener('mousemove', e => {
+    const rect = svgEl.getBoundingClientRect(), px = (e.clientX - rect.left) / rect.width * W;
+    if (px < m.l || px > W - m.r) { tCross.setAttribute('opacity', 0); tLbl.setAttribute('opacity', 0); return; }
+    const iv = Math.max(0, Math.min(NI - 1, Math.round((px - m.l) / iw * NI)));
+    tCross.setAttribute('x1', px); tCross.setAttribute('x2', px); tCross.setAttribute('opacity', .8);
+    tLbl.setAttribute('x', Math.max(m.l + 32, Math.min(W - 36, px))); tLbl.textContent = fmtIv(iv) + ' ' + TZ; tLbl.setAttribute('opacity', 1);
+  });
+  svgEl.addEventListener('mouseleave', () => { tCross.setAttribute('opacity', 0); tLbl.setAttribute('opacity', 0); });
   host.querySelectorAll('.mark').forEach(el => {
     const k = el.dataset.k, t = el.dataset.t;
     el.addEventListener('mousemove', e => {
@@ -822,19 +940,29 @@ function renderTimeline() {
 }
 
 // ================================================================ incidents
-let incFilter = 'unplanned', incQuery = '';
+let incFilter = 'unplanned', incQuery = '', incSort = 'start', incDir = 1;
+const triageBadge = k => { const t = getTriage(k); if (t.status === 'open') return ''; const cls = t.status === 'resolved' ? 'p-good' : 'p-warn'; const col = t.status === 'resolved' ? C.good : C.warning; return ' ' + pill(col, STATUS_LABELS[t.status], cls); };
 function renderInc() {
   const q = incQuery.trim().toUpperCase();
-  const rows = D.incidents.filter(i => (incFilter === 'all' || (incFilter === 'planned') === i.planned) &&
+  const rows = D.incidents.filter(i => inScope(i) && (incFilter === 'all' || (incFilter === 'planned') === i.planned) &&
     (!q || i.id.toUpperCase().includes(q) || i.site_id.toUpperCase().includes(q) || i.cluster.toUpperCase().includes(q) || i.vendor.toUpperCase().includes(q) || (i.ticket || '').toUpperCase().includes(q) || i.cells.some(c => c.toUpperCase().includes(q))));
+  const sorters = {
+    site: (a, b) => a.site_id.localeCompare(b.site_id),
+    start: (a, b) => a.start.localeCompare(b.start),
+    minutes: (a, b) => a.minutes - b.minutes,
+    cells: (a, b) => a.cells.length - b.cells.length || a.minutes - b.minutes,
+  };
+  rows.sort((a, b) => incDir * sorters[incSort](a, b));
+  const thSort = (k, lbl, cls = '') => `<th class="sort${incSort === k ? ' on' : ''}${cls ? ' ' + cls : ''}" data-sk="${k}">${lbl}${incSort === k ? (incDir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
   const minIv = D.meta.config.incident_min_intervals || 2;
-  $('incHint').innerHTML = `${D.incidents.length} site incidents, built from ${D.quality.cell_incidents} cell incidents: ${minIv}+ down intervals in a row (R5), merged when they overlap on the same site. <b>${unplanned.length} unplanned</b>, ${planned.length} fully inside an approved window (R6). Click a row for detail.`;
-  $('incTable').innerHTML = `<thead><tr><th>ID</th><th>Site</th><th>Cluster</th><th>Vendor</th><th>Start ${TZ}</th><th>End</th><th class="num">Duration</th><th>Cells down</th><th>Type</th></tr></thead><tbody>` +
+  $('incHint').innerHTML = `${D.incidents.length} site incidents, built from ${D.quality.cell_incidents} cell incidents: ${minIv}+ down intervals in a row (R5), merged when they overlap on the same site. <b>${unplanned.length} unplanned</b>, ${planned.length} fully inside an approved window (R6). Click column headers to sort, or a row for detail.`;
+  $('incTable').innerHTML = `<thead><tr><th>ID</th>${thSort('site', 'Site')}<th>Cluster</th><th>Vendor</th>${thSort('start', 'Start ' + TZ)}<th>End</th>${thSort('minutes', 'Duration', 'num')}${thSort('cells', 'Cells down')}<th>Type</th></tr></thead><tbody>` +
     rows.map(i => `<tr class="click" data-id="${i.id}"><td class="mono">${i.id}</td><td class="mono"><b>${i.site_id}</b></td><td>${i.cluster}</td><td>${i.vendor}</td>
       <td class="mono">${fmtIso(i.start)}</td><td class="mono">${fmtIso(i.end, false)}</td><td class="num">${dur(i.minutes)}</td>
       <td class="mono">${i.parts.map(p => `${p.cell_id} <span class="faint">${fmtIso(p.start, false)}–${fmtIso(p.end, false)}</span>`).join('<br>')}</td>
-      <td>${incPill(i)}${!i.planned && i.overlapping_windows.length ? `<div class="faint" style="font-size:11.5px;margin-top:3px">overlaps ${i.overlapping_windows.join(', ')}, but runs outside it</div>` : ''}</td></tr>`).join('') +
+      <td>${incPill(i)}${!i.planned ? triageBadge(`inc:${i.site_id}:${i.start}`) : ''}${!i.planned && i.overlapping_windows.length ? `<div class="faint" style="font-size:11.5px;margin-top:3px">overlaps ${i.overlapping_windows.join(', ')}, but runs outside it</div>` : ''}</td></tr>`).join('') +
     (rows.length ? '' : '<tr><td colspan="9" class="empty">No matching incidents</td></tr>') + '</tbody>';
+  $('incTable').querySelectorAll('th[data-sk]').forEach(th => th.onclick = () => { const k = th.dataset.sk; incDir = incSort === k ? -incDir : (k === 'minutes' || k === 'cells' ? -1 : 1); incSort = k; renderInc(); });
   $('incTable').querySelectorAll('tr[data-id]').forEach(tr => tr.onclick = () => openIncident(tr.dataset.id));
 }
 
@@ -867,12 +995,12 @@ function bindSleepHover(root, s) {
   hit.addEventListener('mouseleave', hideTip);
 }
 function renderSleep() {
-  const cfg = D.meta.config;
+  const cfg = D.meta.config, list = D.sleeping.filter(inScope);
   $('sleepHint').innerHTML = `Flagged when a cell reports full availability (<code>avail_sec = 300</code>) with <b>zero users and zero bytes</b> for at least ${cfg.sleep_min_intervals} readings in a row (${cfg.sleep_min_intervals * 5} min), and in at least ${Math.round(cfg.sleep_min_baseline_busy_fraction * 100)}% of those same time slots <b>yesterday</b> the same cell carried traffic. Cells that are quiet at the same time every night are left alone.`;
   const host = $('sleepCards');
-  if (!D.sleeping.length) { host.innerHTML = '<div class="empty">No suspects.</div>'; return; }
-  host.innerHTML = D.sleeping.map((s, n) => `<div class="card" data-n="${n}">
-      <div class="row" style="justify-content:space-between"><h3>${s.cell_id}</h3>${pill(C.sleep, 'sleeping suspect', 'p-warn')}</div>
+  if (!list.length) { host.innerHTML = '<div class="empty">No suspects in this scope.</div>'; return; }
+  host.innerHTML = list.map((s, n) => `<div class="card" data-n="${n}">
+      <div class="row" style="justify-content:space-between"><h3>${s.cell_id}</h3><div>${pill(C.sleep, 'sleeping suspect', 'p-warn')}${triageBadge(`sleep:${s.cell_id}`)}</div></div>
       <div class="muted" style="font-size:12px">${s.site_id} · ${s.cluster} · ${s.vendor} · ${s.band} MHz</div>
       <div class="facts">
         <div><span>Silent (${TZ})</span><b>${fmtIso(s.start, false)}–${fmtIso(s.end, false)}</b><span>${fmtIso(s.start).slice(0, 6)}</span></div>
@@ -885,7 +1013,7 @@ function renderSleep() {
       ${sleepChart(s)}
       <div style="margin-top:8px;text-align:right"><button data-open="${s.cell_id}">Open cell →</button></div>
     </div>`).join('');
-  host.querySelectorAll('.card').forEach(card => { const s = D.sleeping[+card.dataset.n]; bindSleepHover(card, s); card.querySelector('[data-open]').onclick = () => openCell(s.cell_id); });
+  host.querySelectorAll('.card').forEach(card => { const s = list[+card.dataset.n]; bindSleepHover(card, s); card.querySelector('[data-open]').onclick = () => openCell(s.cell_id); });
 }
 
 // ================================================================ cell map
@@ -968,13 +1096,32 @@ function focusCell(id) {
 }
 
 // ================================================================ traffic + cells down
-function lineChart(host, ys, { H = 210, unit = 'GB', color = C.series, bars = false, marks = true, label = '' } = {}) {
+let rangeA = 0, rangeB = NI - 1;
+function setRange(a, b) {
+  rangeA = Math.max(0, Math.min(a, b));
+  rangeB = Math.min(NI - 1, Math.max(a, b));
+  renderTraffic();
+}
+function renderRangeStats() {
+  const slice = D.network_gb.slice(rangeA, rangeB + 1);
+  const sum = slice.reduce((a, b) => a + b, 0), peak = Math.max(...slice, 0), avg = slice.length ? sum / slice.length : 0;
+  const maxDown = D.cells_down ? Math.max(...D.cells_down.slice(rangeA, rangeB + 1), 0) : 0;
+  const incIn = D.incidents.filter(i => { const s = ivOf(i.start), e = ivOf(i.end); return e > rangeA && s <= rangeB; }).length;
+  const full = rangeA === 0 && rangeB === NI - 1;
+  $('rangeStats').innerHTML = `<span><b>${full ? 'Full 48 h' : 'Selected slice'}</b>: <span class="mono">${fmtIv(rangeA)} → ${fmtIv(rangeB + 1)} ${TZ}</span></span>`
+    + `<span>Volume: <b>${n2(sum)} GB</b></span><span>Avg: <b>${n2(avg)} GB/5m</b></span><span>Peak: <b>${n2(peak)} GB/5m</b></span>`
+    + `<span>Max cells down: <b>${maxDown}</b></span><span>Incidents: <b>${incIn}</b></span>`
+    + (full ? '' : `<span class="spacer"></span><button id="rangeReset" class="ghost" style="padding:2px 8px;font-size:11.5px">Reset window</button>`);
+  $('rangeReset')?.addEventListener('click', () => { document.querySelectorAll('#rangeSeg button').forEach(b => b.classList.toggle('on', b.dataset.r === 'all')); setRange(0, NI - 1); });
+}
+function lineChart(host, ys, { H = 210, unit = 'GB', color = C.series, bars = false, marks = true, brush = false, label = '' } = {}) {
   const W = Math.max(640, host.clientWidth), m = { l: 52, r: 12, t: 18, b: 26 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
   const top = Math.max(...ys) || 1, ymax = top * 1.08;
   const nice = (() => { const r = ymax / 4, p = 10 ** Math.floor(Math.log10(r)); return [1, 2, 2.5, 5, 10].map(k => k * p).find(k => k >= r); })();
   const x = i => m.l + (i / (NI - 1)) * iw, y = v => m.t + ih - (v / ymax) * ih;
   let g = '';
   for (let d = -1; d < 3; d++) { const a = Math.max(0, d * 288 + 198), b = Math.min(NI - 1, d * 288 + 294); if (b > a) g += `<rect x="${x(a)}" y="${m.t}" width="${x(b) - x(a)}" height="${ih}" fill="${C.night}"/>`; }
+  if (rangeA > 0 || rangeB < NI - 1) g += `<rect x="${x(rangeA)}" y="${m.t}" width="${Math.max(2, x(rangeB) - x(rangeA))}" height="${ih}" fill="${C.brand}" opacity=".13" stroke="${C.brand}" stroke-opacity=".5"/>`;
   for (let v = 0; v <= ymax; v += nice) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="${C.grid}"/><text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end" fill="${C.text2}" font-size="11">${v}</text>`;
   for (let i = 0; i < NI; i += 36) g += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" fill="${C.text2}" font-size="11">${axisLbl(i)}</text>`;
   g += `<text x="${m.l}" y="${m.t - 6}" fill="${C.text3}" font-size="10.5">${label}</text>`;
@@ -989,21 +1136,37 @@ function lineChart(host, ys, { H = 210, unit = 'GB', color = C.series, bars = fa
     defs = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${color}" stop-opacity=".28"/><stop offset="100%" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>`;
     body = `<path d="${areaD}" fill="url(#${gid})"/><path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`;
   }
-  host.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">${defs}${g}<line x1="${m.l}" x2="${W - m.r}" y1="${m.t + ih}" y2="${m.t + ih}" stroke="${C.axis}"/>${body}
+  host.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}" style="${brush ? 'cursor:crosshair;user-select:none' : ''}">${defs}${g}<line x1="${m.l}" x2="${W - m.r}" y1="${m.t + ih}" y2="${m.t + ih}" stroke="${C.axis}"/>${body}
+    <rect class="sel" y="${m.t}" height="${ih}" fill="${C.brand}" opacity="0" pointer-events="none"/>
     <line class="cx" y1="${m.t}" y2="${m.t + ih}" stroke="${C.text2}" opacity="0"/><circle class="cd" r="4" fill="${color}" stroke="${C.surface}" stroke-width="2" opacity="0"/>
     <rect class="hit" x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent"/></svg>`;
-  const hit = host.querySelector('.hit'), cx = host.querySelector('.cx'), cd = host.querySelector('.cd');
+  const hit = host.querySelector('.hit'), cx = host.querySelector('.cx'), cd = host.querySelector('.cd'), sel = host.querySelector('.sel');
+  const ivAt = e => { const r = hit.getBoundingClientRect(); return Math.max(0, Math.min(NI - 1, Math.round((e.clientX - r.left) / r.width * (NI - 1)))); };
+  let dragStart = null;
+  if (brush) {
+    hit.addEventListener('mousedown', e => { dragStart = ivAt(e); });
+    addEventListener('mouseup', e => {
+      if (dragStart == null) return;
+      const a = dragStart, b = ivAt(e); dragStart = null; sel.setAttribute('opacity', 0);
+      if (Math.abs(b - a) >= 3) { document.querySelectorAll('#rangeSeg button').forEach(btn => btn.classList.remove('on')); setRange(a, b); }
+    });
+  }
   hit.addEventListener('mousemove', e => {
-    const r = hit.getBoundingClientRect(), i = Math.max(0, Math.min(NI - 1, Math.round((e.clientX - r.left) / r.width * (NI - 1))));
+    const i = ivAt(e);
+    if (dragStart != null) {
+      const a = Math.min(dragStart, i), b = Math.max(dragStart, i);
+      sel.setAttribute('x', x(a)); sel.setAttribute('width', Math.max(2, x(b) - x(a))); sel.setAttribute('opacity', .22);
+    }
     cx.setAttribute('x1', x(i)); cx.setAttribute('x2', x(i)); cx.setAttribute('opacity', 1);
     cd.setAttribute('cx', x(i)); cd.setAttribute('cy', y(ys[i])); cd.setAttribute('opacity', 1);
     const live = D.incidents.filter(inc => ivOf(inc.start) <= i && i < ivOf(inc.end));
-    showTip(`<b>${fmtIv(i)} ${TZ}</b><br>${unit === 'GB' ? n2(ys[i]) + ' GB in 5 min' : ys[i] + ' cell' + (ys[i] === 1 ? '' : 's') + ' down'}` + (live.length ? '<br>' + live.map(l => `<span style="color:${l.planned ? C.planned : C.down}">${l.id} ${l.site_id}</span>`).join('<br>') : ''), e.clientX, e.clientY);
+    showTip(`<b>${fmtIv(i)} ${TZ}</b><br>${unit === 'GB' ? n2(ys[i]) + ' GB in 5 min' : ys[i] + ' cell' + (ys[i] === 1 ? '' : 's') + ' down'}` + (live.length ? '<br>' + live.map(l => `<span style="color:${l.planned ? C.planned : C.down}">${l.id} ${l.site_id}</span>`).join('<br>') : '') + (brush ? '<br><span class="faint">drag to slice time window</span>' : ''), e.clientX, e.clientY);
   });
   hit.addEventListener('mouseleave', () => { cx.setAttribute('opacity', 0); cd.setAttribute('opacity', 0); hideTip(); });
 }
 function renderTraffic() {
-  lineChart($('netChart'), D.network_gb, { label: 'GB per 5 minutes · lines mark incident starts (red unplanned, violet planned) · shaded = night in India' });
+  renderRangeStats();
+  lineChart($('netChart'), D.network_gb, { brush: true, label: 'GB per 5 minutes · lines mark incident starts · shaded = night in India · drag to select window' });
   if (D.cells_down) lineChart($('downChart'), D.cells_down, { H: 120, unit: 'cells', color: C.down, bars: true, marks: false, label: 'cells down at that moment' });
 }
 
@@ -1080,14 +1243,20 @@ function renderScore() {
     unplanned_incidents: Math.max(...rows.map(r => r.unplanned_incidents)), drop_rate_pct: Math.max(...rows.map(r => r.drop_rate_pct)) };
   const maxGb = Math.max(...rows.map(r => r.traffic_gb)), maxDown = Math.max(...rows.map(r => r.down_minutes)) || 1;
   const flag = (r, k) => r[k] === worst[k] ? ` style="color:${C.down};font-weight:650"` : '';
+  const activeVal = scoreBy === 'vendor' ? scope.vendor : scope.cluster;
   $('scoreTable').innerHTML = `<thead><tr><th>${scoreBy}</th><th class="num">Cells</th><th class="num">Availability</th><th>Down time</th><th class="num">Unplanned</th><th>Traffic</th><th class="num">Drop-call rate</th><th class="num">Mean PRB</th><th class="num">Sleeping</th><th class="num">Decom.</th></tr></thead><tbody>` +
-    rows.map(r => `<tr class="${Object.keys(worst).some(k => r[k] === worst[k]) ? 'worst' : ''}"><td class="mono"><b>${r.name}</b></td><td class="num">${r.cells}</td>
+    rows.map(r => `<tr class="score-row${Object.keys(worst).some(k => r[k] === worst[k]) ? ' worst' : ''}${activeVal === r.name ? ' scoped' : ''}" data-name="${esc(r.name)}" title="Click to filter the whole console to ${esc(r.name)}"><td class="mono"><b>${r.name}</b></td><td class="num">${r.cells}</td>
       <td class="num"${flag(r, 'availability_pct')}>${r.availability_pct.toFixed(3)}%</td>
       <td><div class="row" style="flex-wrap:nowrap"><div class="inbar" style="flex:1"><span style="width:${r.down_minutes / maxDown * 100}%;background:${C.down}"></span></div><span class="mono" style="min-width:70px;text-align:right"${flag(r, 'down_minutes')}>${dur(r.down_minutes)}</span></div></td>
       <td class="num"${flag(r, 'unplanned_incidents')}>${r.unplanned_incidents}</td>
       <td><div class="row" style="flex-wrap:nowrap"><div class="inbar" style="flex:1"><span style="width:${r.traffic_gb / maxGb * 100}%"></span></div><span class="mono" style="min-width:90px;text-align:right">${n0(r.traffic_gb)} GB</span></div></td>
       <td class="num"${flag(r, 'drop_rate_pct')}>${r.drop_rate_pct.toFixed(3)}%</td><td class="num">${r.mean_prb.toFixed(2)}%</td>
       <td class="num">${r.sleeping || '<span class="faint">0</span>'}</td><td class="num">${r.decommissioned || '<span class="faint">0</span>'}</td></tr>`).join('') + '</tbody>';
+  $('scoreTable').querySelectorAll('tr.score-row').forEach(tr => tr.onclick = () => {
+    const val = tr.dataset.name;
+    if (scoreBy === 'vendor') setScope({ vendor: scope.vendor === val ? '' : val, cluster: scope.cluster });
+    else setScope({ vendor: scope.vendor, cluster: scope.cluster === val ? '' : val });
+  });
 }
 
 // ================================================================ rule lab
@@ -1101,8 +1270,21 @@ const LAB = [
   ['maintenance_tz_offset_minutes', 'Window time-zone offset, minutes', 'number', 'IST is 330. Set 0 to see what happens if windows were read as UTC.'],
   ['sleep_min_intervals', 'Sleeping: minimum silent readings', 'number', ''],
 ];
+const LAB_PRESETS = [
+  ['3-slot incident', { incident_min_intervals: 3 }],
+  ['Binary GiB (1024³)', { bytes_per_gb: 1073741824 }],
+  ['Ignore missing gaps', { missing_row_breaks_down_run: false }],
+  ['Strict 2h sleeper', { sleep_min_intervals: 24 }],
+];
 function renderLabFields() {
   const cfg = D.meta.config;
+  $('labPresets').innerHTML = LAB_PRESETS.map(([lbl], idx) => `<button type="button" data-lp="${idx}">${lbl}</button>`).join('');
+  $('labPresets').querySelectorAll('button').forEach(b => b.onclick = () => {
+    renderLabFields();
+    const patch = LAB_PRESETS[+b.dataset.lp][1];
+    Object.entries(patch).forEach(([k, v]) => { const el = $('lab_' + k); if (!el) return; if (el.type === 'checkbox') el.checked = !!v; else el.value = String(v); });
+    if (SERVER) runLab(); else toast('Preset loaded (needs serve.py to run)');
+  });
   $('labFields').innerHTML = LAB.map(([k, label, type, help]) => {
     let input;
     if (type === 'bool') input = `<input type="checkbox" id="lab_${k}" ${cfg[k] ? 'checked' : ''}>`;
@@ -1141,12 +1323,12 @@ function liveStats(st) {
     .map(([k, v]) => `<div class="tile"><div class="k">${k}</div><div class="v" style="font-size:20px">${v}</div></div>`).join('');
 }
 function tick(t, html) { const tk = $('liveTicker'); if (tk.dataset.fresh !== '1') { tk.innerHTML = ''; tk.dataset.fresh = '1'; } const d = document.createElement('div'); d.innerHTML = (t ? `<span class="t">${t}</span>` : '') + html; tk.prepend(d); }
-function stopLive(msg) { if (es) { es.close(); es = null; } $('liveBtn').textContent = '▶ Start replay'; if (msg) tick('', msg); }
+function stopLive(msg) { if (es) { es.close(); es = null; } $('liveBtn').textContent = '▶ Start replay'; $('srvChip').classList.remove('live-run'); if (msg) tick('', msg); }
 function startLive() {
   if (!SERVER) { toast('Live replay needs python serve.py'); return; }
   const st = {}, sp = $('liveSpeed').value, wk = $('liveWorkers').value;
   $('liveTicker').dataset.fresh = '0'; $('liveBar').style.width = '0'; liveStats(st);
-  es = new EventSource(`api/live?speed=${sp}&workers=${wk}`); $('liveBtn').textContent = '■ Stop';
+  es = new EventSource(`api/live?speed=${sp}&workers=${wk}`); $('liveBtn').textContent = '■ Stop'; $('srvChip').classList.add('live-run');
   tick('', `Replay started with ${wk} worker${wk > 1 ? 's' : ''}…`);
   es.addEventListener('progress', e => { const p = JSON.parse(e.data); st.clock = fmtIso(p.feed_time) + ' ' + TZ; st.rows = p.rows; st.rps = p.rows_per_second; if (p.total) $('liveBar').style.width = (p.rows / p.total * 100).toFixed(1) + '%'; liveStats(st); });
   es.addEventListener('incident', e => { const x = JSON.parse(e.data); st.inc = (st.inc || 0) + 1; if (x.window) st.planned = (st.planned || 0) + 1; liveStats(st);
@@ -1173,7 +1355,7 @@ function setTriage(k, patch, reRenderList = true) {
   else triageState[k] = next;
   saveTriage();
   $('note').textContent = noteText();
-  if (reRenderList) renderTriage();
+  if (reRenderList) { renderTriage(); renderInc(); renderSleep(); }
 }
 function drawerTriageBox(k, label) {
   const t = getTriage(k);
@@ -1385,8 +1567,9 @@ function renderAll() { renderHeader(); renderHero(); renderChange(); renderTimel
 $('vendorF').innerHTML += [...new Set(D.cells.map(c => c.vendor))].sort().map(v => `<option>${v}</option>`).join('');
 $('clusterF').innerHTML += [...new Set(D.cells.map(c => c.cluster))].sort().map(v => `<option>${v}</option>`).join('');
 $('cellList').innerHTML = [...new Set(D.cells.flatMap(c => [c.id, c.site]))].map(v => `<option value="${v}">`).join('');
-$('vendorF').onchange = e => { vendorF = e.target.value; renderMap(); };
-$('clusterF').onchange = e => { clusterF = e.target.value; renderMap(); };
+$('vendorF').onchange = e => { scope.vendor = vendorF = e.target.value; renderScopeBar(); renderTimeline(); renderInc(); renderSleep(); renderMap(); renderScore(); };
+$('clusterF').onchange = e => { scope.cluster = clusterF = e.target.value; renderScopeBar(); renderTimeline(); renderInc(); renderSleep(); renderMap(); renderScore(); };
+$('scopeClear').onclick = () => setScope({ vendor: '', cluster: '' });
 $('order').onchange = e => { order = e.target.value; renderMap(); };
 $('maintF').onchange = e => { showMaint = e.target.checked; renderMap(); };
 $('tlFilter').onchange = e => { tlFilter = e.target.value; renderTimeline(); };
@@ -1399,15 +1582,19 @@ function findCellInput(input) {
   focusCell(c.id); openCell(c.id);
 }
 $('find').addEventListener('change', e => findCellInput(e.target));
-$('topFind').addEventListener('change', e => { findCellInput(e.target); e.target.blur(); });
 seg('modeSeg', 'm', m => { mode = m; renderMap(); });
 seg('incSeg', 'f', f => { incFilter = f; renderInc(); });
 seg('scoreSeg', 's', s => { scoreBy = s; renderScore(); });
 seg('noteModeSeg', 'nm', m => { noteMode = m; $('triageWrap').hidden = m !== 'triage'; $('note').hidden = m !== 'md'; });
+document.querySelectorAll('#rangeSeg button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#rangeSeg button').forEach(x => x.classList.toggle('on', x === b));
+  const mapR = { all: [0, NI - 1], d1: [0, Math.min(287, NI - 1)], d2: [288, NI - 1], n1: [198, Math.min(294, NI - 1)], n2: [486, NI - 1] };
+  const [a, e] = mapR[b.dataset.r] || [0, NI - 1]; setRange(a, e);
+});
 $('triageHide').onchange = e => { hideResolved = e.target.checked; renderTriage(); };
-$('triageReset').onclick = () => { triageState = {}; saveTriage(); renderNote(); toast('Triage checklist cleared'); };
+$('triageReset').onclick = () => { triageState = {}; saveTriage(); renderNote(); renderInc(); renderSleep(); toast('Triage checklist cleared'); };
 $('noteSlack').onclick = () => navigator.clipboard.writeText(slackBrief()).then(() => toast('Slack brief copied'), () => toast('Copy blocked'));
-document.querySelectorAll('#tzSeg button').forEach(b => b.onclick = () => setTZ(b.dataset.tz));
+document.querySelectorAll('#tzSeg button').forEach(b => { b.classList.toggle('on', b.dataset.tz === TZ); b.onclick = () => setTZ(b.dataset.tz); });
 $('themeBtn').onclick = () => setTheme(theme() === 'light' ? 'dark' : 'light');
 if (CHG) {
   $('viewSeg').hidden = false; $('sec-change').hidden = false; $('navChange').hidden = false; $('mobChange').hidden = false;
@@ -1421,26 +1608,85 @@ $('liveBtn').onclick = () => es ? stopLive('Stopped.') : startLive();
 $('labRun').onclick = runLab; $('labReset').onclick = () => { renderLabFields(); $('labOut').innerHTML = '<div class="empty">Results show here.</div>'; };
 $('noteCopy').onclick = () => navigator.clipboard.writeText(noteText()).then(() => toast('Handover note copied'), () => toast('Copy blocked: select the text instead'));
 $('noteDl').onclick = () => download('handover-note.md', noteText(), 'text/markdown');
+function exportFullPdf() {
+  const prevTheme = theme();
+  document.body.classList.add('print-full');
+  if (prevTheme !== 'light') { document.documentElement.dataset.theme = 'light'; syncColors(); renderAll(); }
+  let restored = false;
+  const restore = () => {
+    if (restored) return; restored = true;
+    document.body.classList.remove('print-full');
+    if (prevTheme !== 'light') { document.documentElement.dataset.theme = prevTheme; syncColors(); renderAll(); }
+  };
+  addEventListener('afterprint', restore, { once: true });
+  setTimeout(restore, 60000);
+  print();
+}
 $('notePrint').onclick = () => print();
+$('fullPdfBtn').onclick = exportFullPdf;
 $('incCsv').onclick = () => download('incidents.csv', toCsv(['id', 'site_id', 'cluster', 'vendor', 'start', 'end', 'minutes', 'cells', 'planned', 'ticket', 'activity'], D.incidents.map(i => ({ ...i, cells: i.cells.join(' ') }))), 'text/csv');
 $('sleepCsv').onclick = () => download('sleeping-cells.csv', toCsv(['cell_id', 'site_id', 'cluster', 'vendor', 'band', 'start', 'end', 'readings', 'minutes', 'expected_gb', 'yesterday_busy_fraction'], D.sleeping), 'text/csv');
 $('dClose').onclick = closeDrawer; $('scrim').onclick = closeDrawer;
 $('helpBtn').onclick = () => $('help').classList.add('open'); $('helpClose').onclick = () => $('help').classList.remove('open');
 $('help').onclick = e => { if (e.target.id === 'help') $('help').classList.remove('open'); };
+
+// Command palette (Ctrl+K / Cmd+K)
+let cmdHits = [], cmdIdx = 0;
+function buildCommands() {
+  const vendors = [...new Set(D.cells.map(c => c.vendor))].sort();
+  const clusters = [...new Set(D.cells.map(c => c.cluster))].sort();
+  return [
+    { kind: 'Action', title: theme() === 'light' ? 'Switch to Night Desk (dark theme)' : 'Switch to Day Desk (light theme)', meta: 'T', run: () => setTheme(theme() === 'light' ? 'dark' : 'light') },
+    { kind: 'Action', title: `Switch time zone to ${TZ === 'UTC' ? 'IST' : 'UTC'}`, meta: 'U', run: () => setTZ(TZ === 'UTC' ? 'IST' : 'UTC') },
+    ...(CHG ? [{ kind: 'Action', title: VIEW === 'after' ? 'View original night' : 'View night after change request (A6·A7)', meta: 'C', run: () => goView(VIEW === 'after' ? 'before' : 'after') }] : []),
+    { kind: 'Action', title: 'Jump to Handover triage checklist', meta: 'Action', run: () => $('sec-note').scrollIntoView() },
+    { kind: 'Action', title: 'Export full report as PDF (all charts & readings)', meta: 'PDF', run: exportFullPdf },
+    { kind: 'Action', title: 'Copy Slack handover brief', meta: 'Copy', run: () => navigator.clipboard.writeText(slackBrief()).then(() => toast('Slack brief copied'), () => toast('Copy blocked')) },
+    { kind: 'Action', title: 'Clear active scope filter', meta: 'Reset', run: () => setScope({ vendor: '', cluster: '' }) },
+    { kind: 'Action', title: 'Start / stop live replay', meta: 'R', run: () => { $('sec-live').scrollIntoView(); es ? stopLive('Stopped.') : startLive(); } },
+    ...D.sleeping.map(s => ({ kind: 'Sleeper', title: `${s.cell_id} · ${s.vendor} ${s.cluster}`, meta: `~${n2(s.expected_gb)} GB`, run: () => openCell(s.cell_id) })),
+    ...D.incidents.map(i => ({ kind: i.planned ? 'Planned' : 'Incident', title: `${i.id} · ${i.site_id} (${i.vendor} ${i.cluster})`, meta: dur(i.minutes), run: () => openIncident(i.id) })),
+    ...vendors.map(v => ({ kind: 'Vendor', title: `Scope console to ${v}`, meta: 'Filter', run: () => setScope({ vendor: v, cluster: '' }) })),
+    ...clusters.map(cl => ({ kind: 'Cluster', title: `Scope console to ${cl}`, meta: 'Filter', run: () => setScope({ vendor: '', cluster: cl }) })),
+    ...D.cells.map(c => ({ kind: 'Cell', title: `${c.id} · ${c.vendor} ${c.cluster}`, meta: `${c.avail_pct != null ? c.avail_pct.toFixed(1) + '%' : ''}`, run: () => { focusCell(c.id); openCell(c.id); } })),
+  ];
+}
+function renderCmdList() {
+  const q = $('cmdIn').value.trim().toLowerCase(), all = buildCommands();
+  cmdHits = (q ? all.filter(x => x.title.toLowerCase().includes(q) || x.kind.toLowerCase().includes(q)) : all).slice(0, 14);
+  cmdIdx = Math.max(0, Math.min(cmdIdx, cmdHits.length - 1));
+  $('cmdList').innerHTML = cmdHits.map((x, idx) => `<div class="cmd-item${idx === cmdIdx ? ' on' : ''}" data-ci="${idx}"><span class="ck">${x.kind}</span><span>${esc(x.title)}</span><span class="cm">${esc(x.meta)}</span></div>`).join('')
+    || '<div class="empty">No matching command, cell, or incident.</div>';
+  $('cmdList').querySelectorAll('.cmd-item').forEach(el => el.onclick = () => runCmd(+el.dataset.ci));
+}
+function runCmd(idx) { const item = cmdHits[idx]; if (!item) return; closeCmd(); item.run(); }
+function openCmd() { $('cmdModal').classList.add('open'); $('cmdModal').setAttribute('aria-hidden', 'false'); $('cmdIn').value = ''; cmdIdx = 0; renderCmdList(); $('cmdIn').focus(); }
+function closeCmd() { $('cmdModal').classList.remove('open'); $('cmdModal').setAttribute('aria-hidden', 'true'); }
+$('cmdBtn').onclick = openCmd;
+$('cmdModal').onclick = e => { if (e.target.id === 'cmdModal') closeCmd(); };
+$('cmdIn').addEventListener('input', () => { cmdIdx = 0; renderCmdList(); });
+$('cmdIn').addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown') { e.preventDefault(); cmdIdx = (cmdIdx + 1) % Math.max(1, cmdHits.length); renderCmdList(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); cmdIdx = (cmdIdx - 1 + Math.max(1, cmdHits.length)) % Math.max(1, cmdHits.length); renderCmdList(); }
+  else if (e.key === 'Enter') { e.preventDefault(); runCmd(cmdIdx); }
+  else if (e.key === 'Escape') { e.preventDefault(); closeCmd(); }
+});
+
 const SECTIONS = ['sec-summary', 'sec-timeline', 'sec-incidents', 'sec-sleep', 'sec-map', 'sec-traffic', 'sec-live', 'sec-lab', 'sec-score'];
 document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('cmdModal').classList.contains('open') ? closeCmd() : openCmd(); return; }
   if (e.target.matches('input, select, textarea')) { if (e.key === 'Escape') e.target.blur(); return; }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === '/') {
     e.preventDefault();
-    if (getComputedStyle($('topFind').parentElement).display !== 'none') $('topFind').focus({ preventScroll: true });
+    if (getComputedStyle($('cmdBtn')).display !== 'none') openCmd();
     else { $('sec-map').scrollIntoView(); $('find').focus({ preventScroll: true }); }
   }
   else if (e.key === 'u' || e.key === 'U') setTZ(TZ === 'UTC' ? 'IST' : 'UTC');
   else if (e.key === 't' || e.key === 'T') setTheme(theme() === 'light' ? 'dark' : 'light');
   else if ((e.key === 'c' || e.key === 'C') && CHG) goView(VIEW === 'after' ? 'before' : 'after');
   else if (e.key === 'r' || e.key === 'R') { $('sec-live').scrollIntoView(); es ? stopLive('Stopped.') : startLive(); }
-  else if (e.key === 'Escape') { closeDrawer(); $('help').classList.remove('open'); }
+  else if (e.key === 'Escape') { closeCmd(); closeDrawer(); $('help').classList.remove('open'); }
   else if (e.key === '?') $('help').classList.toggle('open');
   else if (/^[1-9]$/.test(e.key)) $(SECTIONS[+e.key - 1])?.scrollIntoView();
 });
@@ -1458,6 +1704,7 @@ function serverMode(on) {
   $('liveTicker').innerHTML = on ? '<div style="padding:12px" class="muted">Press “Start replay” (or <kbd>R</kbd>).</div>' : `<div style="padding:12px">${msg}</div>`;
   if (!on) $('labOut').innerHTML = `<div class="empty">${msg}</div>`;
 }
+if (new URLSearchParams(location.search).get('print') === 'full') document.body.classList.add('print-full');
 stars(); renderLabFields(); liveStats({}); renderAll(); mapEvents();
 if (location.protocol === 'file:') serverMode(false);
 else fetch('health').then(r => r.ok ? r.json() : Promise.reject()).then(() => serverMode(true)).catch(() => serverMode(false));
