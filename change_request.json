@@ -1,0 +1,7 @@
+{
+  "description": "Change request: (1) a collector was offline and has sent what it held; the rows are more than 2 hours late, some fill gaps and some replace readings (R1 still applies). (2) An incident now needs 3 down intervals in a row, not 2.",
+  "late_rows": "data/kpi_late.csv",
+  "set": {
+    "incident_min_intervals": 3
+  }
+}

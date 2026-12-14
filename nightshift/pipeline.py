@@ -15,6 +15,7 @@ import json
 import math
 import multiprocessing as mp
 import os
+import pickle
 import threading
 import time
 import zlib
@@ -188,9 +189,11 @@ def site_incidents(cell_incidents, cells, maint, cfg, step):
 
 # ------------------------------------------------------------------- main
 def run(kpi, cells_path, maint_path, cfg, out_dir, console_dir, rate=0.0, quiet=False,
-        speed=0.0, on_progress=None, on_event=None):
+        speed=0.0, on_progress=None, on_event=None, state_dir=None):
     """Run the whole pipeline.  on_progress(rows, watermark_iv, seconds) and
-    on_event(tuple) are optional hooks used by the live replay in serve.py."""
+    on_event(tuple) are optional hooks used by the live replay in serve.py.
+    With state_dir, save a checkpoint there so a change request can be applied
+    later without re-reading the feed (see nightshift/change.py)."""
     t0 = time.time()
     step = cfg["interval_minutes"] * 60
     cells = load_cells(cells_path)
@@ -206,7 +209,11 @@ def run(kpi, cells_path, maint_path, cfg, out_dir, console_dir, rate=0.0, quiet=
     outq = ctx.Queue()
     events = ctx.Queue() if on_event else None
     inqs = [ctx.Queue(maxsize=64) for _ in range(n)]
-    procs = [ctx.Process(target=run_worker, args=(parts[i], cfg, ix, inqs[i], outq, events), daemon=True)
+    if state_dir:
+        os.makedirs(state_dir, exist_ok=True)
+    procs = [ctx.Process(target=run_worker, daemon=True,
+                         args=(parts[i], cfg, ix, inqs[i], outq, events,
+                               os.path.join(state_dir, "readings-%d.pkl" % i) if state_dir else None))
              for i in range(n)]
     for p in procs:
         p.start()
@@ -235,13 +242,35 @@ def run(kpi, cells_path, maint_path, cfg, out_dir, console_dir, rate=0.0, quiet=
     stats = {}
     net = {}
     cell_out = []
+    index = {}
     for r in results:
         for k, v in r["stats"].items():
             stats[k] = stats.get(k, 0) + v
         for iv, b in r["net_bytes"].items():
             net[iv] = net.get(iv, 0) + b
         cell_out.extend(r["cells"])
+        index.update(r["index"])
     cell_out.sort(key=lambda c: c["cell_id"])
+
+    timing = dict(workers=n, seconds=round(time.time() - t0, 2), stream_seconds=round(t_stream, 3),
+                  rows_per_second=round(rows / t_stream) if t_stream else None)
+    result = assemble(cell_out, stats, net, rows, cells, maint, cfg, timing,
+                      out_dir, console_dir, quiet=quiet)
+    if state_dir:
+        # The checkpoint: per-cell results and counters (readings stay in the
+        # per-worker files, found through the index).
+        with open(os.path.join(state_dir, "summary.pkl"), "wb") as f:
+            pickle.dump(dict(cfg=cfg, rows=rows, stats=stats, net=net, cells=cell_out, index=index,
+                             feed=os.path.basename(kpi)), f, protocol=pickle.HIGHEST_PROTOCOL)
+    return result
+
+
+def assemble(cell_out, stats, net, rows, cells, maint, cfg, timing, out_dir, console_dir,
+             quiet=False, extra=None, data_var="NIGHTSHIFT", data_file="data.js", answers_file="answers.json",
+             results_file="results.json"):
+    """Per-cell results -> answers, incidents, sleeping cells, console data.
+    Used by the streaming run and by the change request (nightshift/change.py)."""
+    step = cfg["interval_minutes"] * 60
 
     all_iv = [iv for c in cell_out for iv in c["grid"]]
     iv0, iv1 = min(all_iv), max(all_iv)
@@ -370,8 +399,7 @@ def run(kpi, cells_path, maint_path, cfg, out_dir, console_dir, rate=0.0, quiet=
         site_incidents=len(incidents), planned_incidents=len(incidents) - len(unplanned),
         decommissioned_cells=sum(1 for c in cells.values() if c["status"] == "decommissioned"),
         malformed_rows=stats["malformed"],
-        workers=n, seconds=round(time.time() - t0, 2), stream_seconds=round(t_stream, 3),
-        rows_per_second=round(rows / t_stream) if t_stream else None,
+        **timing,
     )
     result = dict(
         meta=dict(generated=iso(datetime.now(timezone.utc)), start=iso(datetime.fromtimestamp(iv0 * step, timezone.utc)),
@@ -388,19 +416,21 @@ def run(kpi, cells_path, maint_path, cfg, out_dir, console_dir, rate=0.0, quiet=
                      for w in maint],
         cells=console_cells,
     )
+    if extra:
+        result.update(extra)
 
     bench_path = os.path.join(ROOT, "out", "bench.json")
     if os.path.exists(bench_path):
         with open(bench_path) as f:
             result["bench"] = json.load(f)
     os.makedirs(out_dir, exist_ok=True)
-    with open(os.path.join(out_dir, "answers.json"), "w") as f:
-        json.dump(dict(answers=answers, quality=quality), f, indent=2)
-    with open(os.path.join(out_dir, "results.json"), "w") as f:
+    with open(os.path.join(out_dir, answers_file), "w") as f:
+        json.dump(dict(answers=answers, quality=quality, **({"change": extra["change"]} if extra and "change" in extra else {})), f, indent=2)
+    with open(os.path.join(out_dir, results_file), "w") as f:
         json.dump(result, f, separators=(",", ":"))
     if console_dir:
-        with open(os.path.join(console_dir, "data.js"), "w") as f:
-            f.write("window.NIGHTSHIFT=")
+        with open(os.path.join(console_dir, data_file), "w") as f:
+            f.write("window.%s=" % data_var)
             json.dump(result, f, separators=(",", ":"))
             f.write(";\n")
     if not quiet:
@@ -421,6 +451,8 @@ def main():
     ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
                     help="override a config value for this run, e.g. --set bytes_per_gb=1073741824 "
                          "(value parsed as JSON; repeatable)")
+    ap.add_argument("--state", default=os.path.join(ROOT, "out", "state"),
+                    help="checkpoint directory for the change request ('' to skip)")
     ap.add_argument("--rate", type=float, default=0.0,
                     help="replay as a live feed at this many rows/second (0 = as fast as possible)")
     a = ap.parse_args()
@@ -435,7 +467,7 @@ def main():
             cfg[k] = json.loads(v)
         except json.JSONDecodeError:
             cfg[k] = v
-    run(a.kpi, a.cells, a.maintenance, cfg, a.out, a.console, a.rate)
+    run(a.kpi, a.cells, a.maintenance, cfg, a.out, a.console, a.rate, state_dir=a.state or None)
 
 
 if __name__ == "__main__":

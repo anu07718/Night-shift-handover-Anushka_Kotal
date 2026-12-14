@@ -7,6 +7,8 @@ for that interval (R2: a row is at most 2 hours late).  Only then is a reading
 (R4/R5), averaged for PRB (R7), and fed to the sleeping-cell detector.
 """
 
+import os
+import pickle
 from datetime import datetime
 
 INTERVALS_PER_DAY = 288
@@ -21,6 +23,7 @@ class CellState:
         "down_start", "down_last", "down_len", "incidents",
         "grid", "vol", "rrc", "prb", "sleep_run", "sleeps", "restarts",
         "n", "avail_sum", "down_n", "drops", "attempts", "prb_sum", "prb_n",
+        "runs", "readings",
     )
 
     def __init__(self, cell_id, site_id, scale):
@@ -34,6 +37,8 @@ class CellState:
         self.down_last = None
         self.down_len = 0
         self.incidents = []        # (start_iv, end_iv_exclusive, n_intervals)
+        self.runs = []             # every down run, any length: the R5 threshold is then a filter
+        self.readings = []         # final clean readings, kept for the checkpoint
         self.grid = {}             # interval -> code
         self.vol = {}              # interval -> bytes (R3)
         self.rrc = {}              # interval -> rrc_conn
@@ -124,6 +129,7 @@ class Worker:
     def _process(self, c, r):
         cfg, st = self.cfg, self.stats
         _, iv, _, ctr, prb, rrc, drops, att, avail = r
+        c.readings.append(r)
         st["clean"] += 1
         c.n += 1
         c.avail_sum += avail
@@ -203,6 +209,8 @@ class Worker:
             self._close_sleep(c)
 
     def _close_down(self, c):
+        if c.down_len:
+            c.runs.append((c.down_start, c.down_last + 1, c.down_len))
         if c.down_len >= self.cfg["incident_min_intervals"]:
             c.incidents.append((c.down_start, c.down_last + 1, c.down_len))
             if self.events is not None:
@@ -224,8 +232,18 @@ class Worker:
                 self.events.put(("sleep", c.cell_id, c.site_id, run["start"], run["end"] + 1, run["n"], run["expected"]))
 
     # ------------------------------------------------------------------ finish
-    def finish(self):
+    def finish(self, state_path=None):
+        """Flush everything and return per-cell results.  With state_path, also
+        write this worker's checkpoint: every cell's clean readings, pickled one
+        cell at a time so a later change can load just the cells it touches."""
         self.finalise(None)
+        index = {}
+        if state_path:
+            with open(state_path, "wb") as f:
+                for c in self.cells.values():
+                    off = f.tell()
+                    pickle.dump(c.readings, f, protocol=pickle.HIGHEST_PROTOCOL)
+                    index[c.cell_id] = (os.path.basename(state_path), off, f.tell() - off)
         out = []
         for c in self.cells.values():
             self._close_down(c)
@@ -238,10 +256,10 @@ class Worker:
                 cell_id=c.cell_id, site_id=c.site_id, restarts=c.restarts,
                 n=c.n, avail_sum=c.avail_sum, down_n=c.down_n, drops=c.drops, attempts=c.attempts,
                 prb_sum=c.prb_sum, prb_n=c.prb_n,
-                incidents=c.incidents, sleeps=c.sleeps,
+                incidents=c.incidents, runs=c.runs, sleeps=c.sleeps,
                 grid=c.grid, vol=c.vol, rrc=c.rrc, prb=c.prb,
             ))
-        return dict(stats=self.stats, net_bytes=self.net_bytes, cells=out)
+        return dict(stats=self.stats, net_bytes=self.net_bytes, cells=out, index=index)
 
 
 def interval_of(ts, step):
@@ -250,7 +268,7 @@ def interval_of(ts, step):
     return int(dt.timestamp()) // step
 
 
-def run_worker(cells, cfg, ix, inq, outq, events=None):
+def run_worker(cells, cfg, ix, inq, outq, events=None, state_path=None):
     """Process entry point: consume batches until a None sentinel."""
     w = Worker(cells, cfg, ix, events)
     while True:
@@ -259,4 +277,4 @@ def run_worker(cells, cfg, ix, inq, outq, events=None):
             break
         rows, wm = msg
         w.ingest(rows, wm)
-    outq.put(w.finish())
+    outq.put(w.finish(state_path))

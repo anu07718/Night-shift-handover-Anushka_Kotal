@@ -6,7 +6,8 @@
 Routes
     /                    the console (console/index.html + data.js)
     /health              liveness check
-    /api/answers         out/answers.json
+    /api/answers         out/answers.json (+ A6/A7 once the change request is applied)
+    /api/change          the change request: A6, A7, late rows, incidents added/dropped
     /api/incidents       site incidents (JSON)        ?planned=true|false
     /api/sleeping        sleeping-cell suspects with evidence
     /api/scorecard       availability / drops / traffic by vendor and cluster
@@ -48,6 +49,15 @@ WHATIF_KEYS = {k: type(v) for k, v in CFG.items()
                if k not in ("workers", "batch_size", "prb_scale_by_vendor", "interval_minutes") and isinstance(v, (int, float, bool))}
 WHATIF_CACHE = {}
 _RESULTS = dict(mtime=None, data=None)
+
+
+def change():
+    """The change-request summary, if python -m nightshift.change has been run."""
+    path = os.path.join(ROOT, "out", "answers_after.json")
+    if not os.path.exists(path):
+        return None
+    with open(path) as f:
+        return json.load(f).get("change")
 
 
 def results():
@@ -114,7 +124,15 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(200, dict(ok=True, live_busy=LOCK.locked()))
         if u.path == "/api/answers":
             with open(os.path.join(ROOT, "out", "answers.json")) as f:
-                return self._json(200, json.load(f))
+                body = json.load(f)
+            chg = change()
+            if chg:
+                body["after_change"] = dict(A6_total_traffic_gb=chg["A6_total_traffic_gb"],
+                                            A7_unplanned_incidents=chg["A7_unplanned_incidents"])
+            return self._json(200, body)
+        if u.path == "/api/change":
+            chg = change()
+            return self._json(200, chg) if chg else self._json(404, dict(error="change request not applied: run python -m nightshift.change"))
         if u.path == "/api/live":
             return self.live(parse_qs(u.query))
         if u.path == "/api/whatif":

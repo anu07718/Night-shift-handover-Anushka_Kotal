@@ -89,6 +89,19 @@
   }
   body, .top, section, .tile, nav.side, .drawer { transition: background-color .25s, color .25s, border-color .25s; }
   #stars { opacity: var(--stars); }
+  /* change request */
+  #viewSeg[hidden] { display: none; }
+  .viewbar { display: none; align-items: center; gap: 10px; padding: 9px 14px; margin-bottom: 16px; border-radius: 10px;
+             border: 1px solid var(--brand); background: var(--flash); font-size: 13px; }
+  body.after .viewbar { display: flex; }
+  .cr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 14px; margin-top: 14px; }
+  .cr-box { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--surface-2); min-width: 0; }
+  .cr-box h3 { margin: 0 0 8px; font-size: 13.5px; }
+  .cr-box ol { margin: 0; padding-left: 18px; color: var(--text-2); font-size: 13px; } .cr-box li { margin: 3px 0; }
+  .tile .delta { font: 12px var(--mono); color: var(--text-2); margin-left: 6px; font-weight: 500; }
+  .chg-add td:first-child { box-shadow: inset 3px 0 0 var(--critical); }
+  .chg-rm td { color: var(--text-3); } .chg-rm td:first-child { box-shadow: inset 3px 0 0 var(--axis); }
+  .chg-rm .mono { text-decoration: line-through; }
   #themeBtn svg { width: 16px; height: 16px; display: block; }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; scroll-padding-top: 76px; }
@@ -292,6 +305,7 @@
   <div class="shift" id="shift"></div>
   <div class="spacer"></div>
   <span class="chip" id="srvChip" title="Live replay and the rule lab need python serve.py"><span class="dot"></span><span>static copy</span></span>
+  <span class="seg" id="viewSeg" title="Which night to show (C)" hidden><button data-v="before">Original</button><button data-v="after">After change</button></span>
   <span class="seg" id="tzSeg" title="Time zone (U)"><button data-tz="UTC" class="on">UTC</button><button data-tz="IST">IST</button></span>
   <button id="themeBtn" title="Light / dark theme (T)" aria-label="Switch light or dark theme"></button>
   <button id="helpBtn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
@@ -300,6 +314,7 @@
 <div class="layout">
   <nav class="side" id="side">
     <a href="#sec-summary">Situation</a>
+    <a href="#sec-change" id="navChange" hidden>Change request <span class="n">A6·A7</span></a>
     <a href="#sec-timeline">Night at a glance</a>
     <a href="#sec-incidents">Incidents <span class="n" id="nInc"></span></a>
     <a href="#sec-sleep">Sleeping cells <span class="n" id="nSleep"></span></a>
@@ -310,16 +325,32 @@
     <a href="#sec-score">Scorecard</a>
     <a href="#sec-note">Handover note</a>
     <a href="#sec-data">Data &amp; speed</a>
-    <div class="foot"><kbd>/</kbd> find a cell<br><kbd>U</kbd> UTC ↔ IST<br><kbd>T</kbd> light ↔ dark<br><kbd>R</kbd> live replay<br><kbd>Esc</kbd> close panel<br><kbd>?</kbd> all shortcuts</div>
+    <div class="foot"><kbd>/</kbd> find a cell<br><kbd>U</kbd> UTC ↔ IST<br><kbd>T</kbd> light ↔ dark<br><kbd>C</kbd> before ↔ after<br><kbd>R</kbd> live replay<br><kbd>Esc</kbd> close panel<br><kbd>?</kbd> all shortcuts</div>
   </nav>
 
   <main>
+    <div class="viewbar" id="viewbar"><b>After the change request.</b><span class="muted" id="viewbarText"></span><span class="spacer"></span><button id="viewBack">Show original night</button></div>
     <section class="hero" id="sec-summary">
       <svg class="stars" id="stars" aria-hidden="true"></svg>
       <div class="eyebrow" id="heroEyebrow" style="position:relative">Situation report</div>
       <h1 id="headline"></h1>
       <p class="lede" id="lede"></p>
       <div class="tiles" id="tiles"></div>
+    </section>
+
+    <section id="sec-change" hidden>
+      <div class="sh">
+        <div><h2>Change request: A6 and A7</h2>
+          <p id="crLede"></p></div>
+        <button class="primary" id="crView"></button>
+      </div>
+      <div class="tiles" id="crTiles"></div>
+      <div class="cr-grid">
+        <div class="cr-box"><h3>What was applied</h3><ol id="crApplied"></ol></div>
+        <div class="cr-box"><h3>How, without re-reading the feed</h3><ol id="crHow"></ol></div>
+      </div>
+      <h3 style="margin:18px 0 8px;font-size:14px">Incidents that changed</h3>
+      <div class="scroll"><table id="crTable"></table></div>
     </section>
 
     <section id="sec-timeline">
@@ -435,16 +466,21 @@
 <aside class="drawer" id="drawer" aria-hidden="true" aria-label="Details"><div class="dh"><div style="flex:1"><div class="eyebrow" id="dEyebrow"></div><h3 id="dTitle"></h3><div class="muted" id="dSub" style="font-size:12.5px"></div></div><button id="dClose" aria-label="Close">✕</button></div><div class="db" id="dBody"></div></aside>
 <div class="modal" id="help"><div>
   <h3 style="margin:0 0 10px">Keyboard shortcuts</h3>
-  <table><tr><td><kbd>/</kbd></td><td>Find a cell or site</td></tr><tr><td><kbd>U</kbd></td><td>Switch UTC ↔ IST</td></tr><tr><td><kbd>T</kbd></td><td>Switch light ↔ dark theme</td></tr><tr><td><kbd>R</kbd></td><td>Start / stop live replay</td></tr>
+  <table><tr><td><kbd>/</kbd></td><td>Find a cell or site</td></tr><tr><td><kbd>U</kbd></td><td>Switch UTC ↔ IST</td></tr><tr><td><kbd>T</kbd></td><td>Switch light ↔ dark theme</td></tr><tr><td><kbd>C</kbd></td><td>Show the night as it was, or after the change request</td></tr><tr><td><kbd>R</kbd></td><td>Start / stop live replay</td></tr>
   <tr><td><kbd>1</kbd>–<kbd>9</kbd></td><td>Jump to a section</td></tr><tr><td><kbd>Esc</kbd></td><td>Close panel</td></tr><tr><td><kbd>?</kbd></td><td>This help</td></tr></table>
   <div style="text-align:right;margin-top:12px"><button id="helpClose">Close</button></div></div></div>
 <div class="toast" id="toast"></div>
 <div id="tip"></div>
 
 <script src="data.js"></script>
+<script src="data_after.js"></script>
 <script>
 (() => {
-const D = window.NIGHTSHIFT;
+// Two nights: as streamed, and after the change request (late rows + new R5), if it has been applied.
+const AFTER = window.NIGHTSHIFT_AFTER || null, CHG = AFTER && AFTER.change;
+const VIEW = AFTER && new URLSearchParams(location.search).get('view') === 'after' ? 'after' : 'before';
+const D = VIEW === 'after' ? AFTER : window.NIGHTSHIFT;
+const goView = v => { const u = new URL(location.href); v === 'after' ? u.searchParams.set('view', 'after') : u.searchParams.delete('view'); location.href = u.toString(); };
 if (!D) { document.querySelector('main').innerHTML = '<section class="empty">No data yet. Run <code>python -m nightshift.pipeline</code> first.</section>'; return; }
 
 // ================================================================ basics
@@ -529,15 +565,15 @@ function spark(values, w = 160, h = 30, color = C.series) {
 function renderHero() {
   const A = D.answers, Q = D.quality;
   const worst = [...unplanned].sort((a, b) => b.minutes * b.cells.length - a.minutes * a.cells.length)[0];
-  $('heroEyebrow').textContent = `Situation report · ${fmt(T0)} – ${fmt(T0 + NI * STEP)} ${TZ}`;
+  $('heroEyebrow').textContent = `${VIEW === 'after' ? 'After the change request' : 'Situation report'} · ${fmt(T0)} – ${fmt(T0 + NI * STEP)} ${TZ}`;
   $('headline').innerHTML = `<em>${unplanned.length}</em> unplanned outages, <em>${D.sleeping.length}</em> cells that look healthy but carry nothing, and <em>${n0(A.A2_total_traffic_gb)} GB</em> delivered.`;
   $('lede').innerHTML = `${planned.length} more outages happened inside approved maintenance. The biggest unplanned one hit <b>${worst.site_id}</b> (${worst.cells.length} cell${worst.cells.length > 1 ? 's' : ''} for ${dur(worst.minutes)}). `
     + `Every sleeper went quiet while the same cell was busy at that hour the day before. Deal with those first: they will never raise an alarm on their own.`;
   $('tiles').innerHTML = [
-    ['A1 · Clean readings', n0(A.A1_clean_readings), `${n0(Q.rows_read)} rows in, ${n0(Q.duplicate_rows_dropped)} duplicates dropped`, ''],
-    ['A2 · Traffic', `${n2(A.A2_total_traffic_gb)} <small>GB</small>`, spark(D.network_gb), ''],
-    ['A3 · Unplanned incidents', A.A3_unplanned_incidents, `of ${D.incidents.length} site incidents · ${planned.length} planned`, 'alert'],
-    ['A4 · Mean PRB', `${n2(A.A4_mean_prb_pct)} <small>%</small>`, `${n0(Q.prb_empty)} empty values left out`, ''],
+    [VIEW === 'after' ? 'Clean readings · after' : 'A1 · Clean readings', n0(A.A1_clean_readings), `${n0(Q.rows_read)} rows in, ${n0(Q.duplicate_rows_dropped)} duplicates dropped`, ''],
+    [VIEW === 'after' ? 'A6 · Traffic after change' : 'A2 · Traffic', `${n2(A.A2_total_traffic_gb)} <small>GB</small>`, spark(D.network_gb), ''],
+    [VIEW === 'after' ? 'A7 · Unplanned after change' : 'A3 · Unplanned incidents', A.A3_unplanned_incidents, `of ${D.incidents.length} site incidents · ${planned.length} planned`, 'alert'],
+    [VIEW === 'after' ? 'Mean PRB · after' : 'A4 · Mean PRB', `${n2(A.A4_mean_prb_pct)} <small>%</small>`, `${n0(Q.prb_empty)} empty values left out`, ''],
   ].map(([k, v, d, cls]) => `<div class="tile ${cls}"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d}</div></div>`).join('')
   + `<div class="tile cells warn" style="grid-column: span 2"><div class="k">A5 · Sleeping cells (${A.A5_sleeping_cells.length})</div><div class="v">${A.A5_sleeping_cells.map(c => `<a data-cell="${c}" tabindex="0">${c}</a>`).join(', ') || '—'}</div><div class="d">Always available, zero users and zero bytes, while busy at the same time yesterday. Click one.</div></div>`;
   $('tiles').querySelectorAll('a[data-cell]').forEach(a => { a.onclick = () => openCell(a.dataset.cell); a.onkeydown = e => { if (e.key === 'Enter') openCell(a.dataset.cell); }; });
@@ -931,11 +967,46 @@ function noteText() {
   L.push(`- ${decomCells.length} cells were decommissioned during the period; silence after that is expected: ${decomCells.map(c => c.id).join(', ')}.`);
   L.push(`- Feed quality: ${n0(Q.duplicate_rows_dropped)} duplicate rows dropped, ${n0(Q.missing_readings)} readings never arrived, ${Q.counter_restarts} counter restarts, ${n0(Q.prb_empty)} empty PRB values.`);
   L.push('- CHARLIE cells send PRB as a 0–1 ratio (not BRAVO, as the data dictionary says). Values are normalised to %.');
+  if (CHG) {
+    L.push('', `## 5. Change request ${VIEW === 'after' ? '(applied in this note)' : '(this note shows the night before it)'}`);
+    L.push(`- ${CHG.late_rows} late rows arrived from an offline collector (${CHG.filled_gaps} filled gaps, ${CHG.replaced_readings} replaced readings); an incident now needs ${CHG.config_changes.incident_min_intervals ? CHG.config_changes.incident_min_intervals[1] : 3} down intervals in a row.`);
+    L.push(`- Traffic ${n2(CHG.before.A2)} → ${n2(CHG.A6_total_traffic_gb)} GB; unplanned incidents ${CHG.before.A3} → ${CHG.A7_unplanned_incidents}.`);
+    CHG.incidents_added.forEach(i => L.push(`- [ ] New: **${i.site_id}** ${fmtIso(i.start)}–${fmtIso(i.end, false)} ${z}, ${i.cells.length} cells down (${i.planned ? 'planned' : 'unplanned'}), only visible once the late rows arrived.`));
+  }
   return L.join('\n');
 }
 function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
 const csvCell = v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
 const toCsv = (cols, rows) => [cols.join(','), ...rows.map(r => cols.map(c => csvCell(r[c])).join(','))].join('\n');
+function renderChange() {
+  if (!CHG) return;
+  const B = CHG.before, gbDelta = CHG.A6_total_traffic_gb - B.A2, incDelta = CHG.A7_unplanned_incidents - B.A3;
+  const sgn = (v, d = 0) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(d);
+  $('crLede').innerHTML = `A collector that was offline sent ${CHG.late_rows} rows more than 2 hours late, and an incident now needs <b>${CHG.config_changes.incident_min_intervals ? CHG.config_changes.incident_min_intervals[1] : '?'}</b> down intervals in a row instead of ${CHG.config_changes.incident_min_intervals ? CHG.config_changes.incident_min_intervals[0] : '?'}. Both applied from the checkpoint in ${CHG.seconds} s.`;
+  $('crView').textContent = VIEW === 'after' ? 'Show original night' : 'Show the whole console after the change →';
+  $('crTiles').innerHTML = [
+    ['A6 · Total traffic after the change', `${n2(CHG.A6_total_traffic_gb)} <small>GB</small>`, `was ${n2(B.A2)} GB (A2) · <span class="mono">${sgn(gbDelta, 2)} GB</span> from the late rows`, ''],
+    ['A7 · Unplanned incidents after the change', CHG.A7_unplanned_incidents, `was ${B.A3} (A3) · <span class="mono">${sgn(incDelta)}</span>: ${CHG.incidents_added.filter(i => !i.planned).length} new, ${CHG.incidents_removed.filter(i => !i.planned).length} dropped`, 'alert'],
+    ['Late rows', CHG.late_rows, `${CHG.filled_gaps} filled gaps · ${CHG.replaced_readings} replaced readings · ${CHG.ignored_older_rows} ignored (older)`, ''],
+    ['Feed rows re-read', CHG.feed_rows_reread, `${CHG.cells_reprocessed} of ${CHG.cells_total} cells re-processed from the checkpoint`, ''],
+  ].map(([k, v, d, cls]) => `<div class="tile ${cls}"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d}</div></div>`).join('');
+  const lc = CHG.late_cells, sites = [...new Set(lc.map(c => c.split('-')[0]))];
+  $('crApplied').innerHTML = [
+    `<b>${CHG.late_rows} late rows</b> from <code>${esc(CHG.late_file)}</code> for ${lc.length} cells on ${sites.length} sites. Every one has a higher <code>ingest_seq</code> than the feed, so under R1 it wins: <b>${CHG.filled_gaps}</b> fill readings that never arrived, <b>${CHG.replaced_readings}</b> replace a reading we had.`,
+    `<b>R5 is now ${CHG.config_changes.incident_min_intervals ? CHG.config_changes.incident_min_intervals[1] : ''} down intervals in a row.</b> Outages of ${CHG.config_changes.incident_min_intervals ? CHG.config_changes.incident_min_intervals[0] : ''} intervals no longer count.`,
+    `Traffic: <b>${sgn(gbDelta, 2)} GB</b> (A2 ${n2(B.A2)} → A6 ${n2(CHG.A6_total_traffic_gb)}). Clean readings ${n0(B.A1)} → ${n0(AFTER.answers.A1_clean_readings)}, mean PRB ${n2(B.A4)} → ${n2(AFTER.answers.A4_mean_prb_pct)} %. Sleeping cells unchanged.`,
+  ].map(x => `<li>${x}</li>`).join('');
+  $('crHow').innerHTML = [
+    `The normal run leaves a <b>checkpoint</b>: each cell's clean readings, in one file per worker with an index by cell, and every down run of any length.`,
+    `<code>python -m nightshift.change</code> streams only the late file, seeks straight to the ${CHG.cells_reprocessed} cells it touches, merges with R1 and re-runs them through the same worker code.`,
+    `The new R5 is a filter over the kept down runs, so the other ${CHG.cells_total - CHG.cells_reprocessed} cells are not touched at all.`,
+    `Checked: <code>python tools/verify_change.py</code> re-runs the full pipeline over a merged feed and every output matches.`,
+  ].map(x => `<li>${x}</li>`).join('');
+  const reason = (i, added) => added ? (i.cells.some(c => lc.includes(c)) ? `came in with the late rows: ${i.intervals} down intervals in a row` : `now long enough`) : `only ${i.intervals} down interval${i.intervals > 1 ? 's' : ''} in a row`;
+  const row = (i, added) => `<tr class="${added ? 'chg-add' : 'chg-rm'}${VIEW === 'after' && added ? ' click' : ''}" data-site="${i.site_id}" data-start="${i.start}"><td>${added ? '<b>added</b>' : 'dropped'}</td><td class="mono">${i.site_id}</td><td class="mono">${fmtIso(i.start)}–${fmtIso(i.end, false)}</td><td>${dur(i.minutes)}</td><td class="mono">${i.cells.join(', ')}</td><td>${i.planned ? pill(C.planned, 'planned · ' + esc(i.ticket)) : pill(C.down, 'unplanned')}</td><td class="muted">${reason(i, added)}</td></tr>`;
+  $('crTable').innerHTML = `<thead><tr><th></th><th>Site</th><th>${TZ}</th><th>Length</th><th>Cells</th><th>Type</th><th>Why</th></tr></thead><tbody>${CHG.incidents_added.map(i => row(i, true)).join('')}${CHG.incidents_removed.map(i => row(i, false)).join('')}</tbody>`;
+  $('crTable').querySelectorAll('tr.click').forEach(tr => tr.onclick = () => { const i = D.incidents.find(x => x.site_id === tr.dataset.site && x.start === tr.dataset.start); if (i) openIncident(i.id); });
+}
 function renderMaint() {
   $('mtTable').innerHTML = `<thead><tr><th>Ticket</th><th>Site</th><th>Activity</th><th>Window ${TZ}</th><th>Outcome</th></tr></thead><tbody>` +
     D.maintenance.map(w => `<tr class="click" data-w="${w.ticket}"><td class="mono">${w.ticket}</td><td class="mono">${w.site_id}</td><td>${esc(w.activity)}</td><td class="mono">${fmtIso(w.start)}–${fmtIso(w.end, false)}</td>
@@ -965,7 +1036,7 @@ function setTheme(t) {
   syncColors(); closeDrawer(); renderAll(); toast(t === 'light' ? 'Day desk: light theme' : 'Night desk: dark theme');
 }
 function setTZ(t) { TZ = t; document.querySelectorAll('#tzSeg button').forEach(b => b.classList.toggle('on', b.dataset.tz === t)); closeDrawer(); renderAll(); }
-function renderAll() { renderHeader(); renderHero(); renderTimeline(); renderInc(); renderSleep(); renderMap(); renderTraffic(); renderScore(); renderMaint(); renderData(); $('note').textContent = noteText(); }
+function renderAll() { renderHeader(); renderHero(); renderChange(); renderTimeline(); renderInc(); renderSleep(); renderMap(); renderTraffic(); renderScore(); renderMaint(); renderData(); $('note').textContent = noteText(); }
 
 $('vendorF').innerHTML += [...new Set(D.cells.map(c => c.vendor))].sort().map(v => `<option>${v}</option>`).join('');
 $('clusterF').innerHTML += [...new Set(D.cells.map(c => c.cluster))].sort().map(v => `<option>${v}</option>`).join('');
@@ -986,6 +1057,14 @@ seg('incSeg', 'f', f => { incFilter = f; renderInc(); });
 seg('scoreSeg', 's', s => { scoreBy = s; renderScore(); });
 document.querySelectorAll('#tzSeg button').forEach(b => b.onclick = () => setTZ(b.dataset.tz));
 $('themeBtn').onclick = () => setTheme(theme() === 'light' ? 'dark' : 'light');
+if (CHG) {
+  $('viewSeg').hidden = false; $('sec-change').hidden = false; $('navChange').hidden = false;
+  $('viewSeg').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.v === VIEW); b.onclick = () => b.dataset.v !== VIEW && goView(b.dataset.v); });
+  $('crView').onclick = () => goView(VIEW === 'after' ? 'before' : 'after');
+  $('viewBack').onclick = () => goView('before');
+  document.body.classList.toggle('after', VIEW === 'after');
+  $('viewbarText').textContent = `Late rows applied with R1 and incidents need ${CHG.config_changes.incident_min_intervals ? CHG.config_changes.incident_min_intervals[1] : 3} down intervals. Every view below uses the changed night.`;
+}
 $('liveBtn').onclick = () => es ? stopLive('Stopped.') : startLive();
 $('labRun').onclick = runLab; $('labReset').onclick = () => { renderLabFields(); $('labOut').innerHTML = '<div class="empty">Results show here.</div>'; };
 $('noteCopy').onclick = () => navigator.clipboard.writeText(noteText()).then(() => toast('Handover note copied'), () => toast('Copy blocked: select the text instead'));
@@ -1003,6 +1082,7 @@ document.addEventListener('keydown', e => {
   if (e.key === '/') { e.preventDefault(); $('sec-map').scrollIntoView(); $('find').focus({ preventScroll: true }); }
   else if (e.key === 'u' || e.key === 'U') setTZ(TZ === 'UTC' ? 'IST' : 'UTC');
   else if (e.key === 't' || e.key === 'T') setTheme(theme() === 'light' ? 'dark' : 'light');
+  else if ((e.key === 'c' || e.key === 'C') && CHG) goView(VIEW === 'after' ? 'before' : 'after');
   else if (e.key === 'r' || e.key === 'R') { $('sec-live').scrollIntoView(); es ? stopLive('Stopped.') : startLive(); }
   else if (e.key === 'Escape') { closeDrawer(); $('help').classList.remove('open'); }
   else if (e.key === '?') $('help').classList.toggle('open');

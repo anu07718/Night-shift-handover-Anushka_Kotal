@@ -1,0 +1,188 @@
+{
+  "answers": {
+    "A1_clean_readings": 272683,
+    "A2_total_traffic_gb": 66151.3,
+    "A3_unplanned_incidents": 10,
+    "A4_mean_prb_pct": 42.14,
+    "A5_sleeping_cells": [
+      "MH1235-1",
+      "MH2313-3",
+      "MH6292-2",
+      "MH7754-2",
+      "MH8722-2"
+    ]
+  },
+  "quality": {
+    "rows_read": 278167,
+    "clean_readings": 272683,
+    "duplicate_rows_dropped": 5484,
+    "rows_later_than_allowed": 0,
+    "unknown_cells": 0,
+    "prb_empty": 1391,
+    "counter_restarts": 74,
+    "missing_readings": 1960,
+    "cell_incidents": 38,
+    "site_incidents": 17,
+    "planned_incidents": 7,
+    "decommissioned_cells": 7,
+    "malformed_rows": 0,
+    "workers": 4,
+    "seconds": 0.121,
+    "stream_seconds": null,
+    "rows_per_second": null
+  },
+  "change": {
+    "description": "Late rows applied with R1, and an incident now needs 3 down intervals in a row.",
+    "late_file": "kpi_late.csv",
+    "late_rows": 108,
+    "filled_gaps": 78,
+    "replaced_readings": 30,
+    "ignored_older_rows": 0,
+    "malformed_rows": 0,
+    "unknown_cells": 0,
+    "late_cells": [
+      "MH1235-2",
+      "MH1235-3",
+      "MH2669-1",
+      "MH2669-2",
+      "MH2669-3",
+      "MH4189-1",
+      "MH4189-2",
+      "MH4189-3",
+      "MH4201-3",
+      "MH4982-2",
+      "MH4982-3",
+      "MH5190-1",
+      "MH5190-2",
+      "MH5190-3",
+      "MH5294-1",
+      "MH5294-2",
+      "MH5294-3",
+      "MH5430-1",
+      "MH5430-3",
+      "MH5751-1",
+      "MH5751-2",
+      "MH5751-3",
+      "MH6292-1",
+      "MH6292-3",
+      "MH7351-1",
+      "MH7351-2",
+      "MH7351-3",
+      "MH8004-1",
+      "MH8004-3",
+      "MH9280-2",
+      "MH9315-1",
+      "MH9315-2",
+      "MH9510-1",
+      "MH9510-3",
+      "MH9770-1",
+      "MH9770-3"
+    ],
+    "cells_reprocessed": 36,
+    "cells_total": 480,
+    "feed_rows_reread": 0,
+    "per_reading_rules_changed": [],
+    "config_changes": {
+      "incident_min_intervals": [
+        2,
+        3
+      ]
+    },
+    "seconds": 0.121,
+    "before": {
+      "A1": 272605,
+      "A2": 66150.42,
+      "A3": 14,
+      "A4": 42.15,
+      "A5": [
+        "MH1235-1",
+        "MH2313-3",
+        "MH6292-2",
+        "MH7754-2",
+        "MH8722-2"
+      ]
+    },
+    "traffic_added_gb": 0.89,
+    "counter_restarts_added": 0,
+    "incidents_added": [
+      {
+        "site_id": "MH5190",
+        "start": "2026-12-08T08:15:00Z",
+        "end": "2026-12-08T09:05:00Z",
+        "minutes": 50,
+        "cells": [
+          "MH5190-1",
+          "MH5190-2",
+          "MH5190-3"
+        ],
+        "planned": false,
+        "ticket": null,
+        "intervals": 9
+      }
+    ],
+    "incidents_removed": [
+      {
+        "site_id": "MH3168",
+        "start": "2026-12-07T01:00:00Z",
+        "end": "2026-12-07T01:10:00Z",
+        "minutes": 10,
+        "cells": [
+          "MH3168-2"
+        ],
+        "planned": false,
+        "ticket": null,
+        "intervals": 2
+      },
+      {
+        "site_id": "MH3602",
+        "start": "2026-12-07T02:35:00Z",
+        "end": "2026-12-07T02:45:00Z",
+        "minutes": 10,
+        "cells": [
+          "MH3602-1"
+        ],
+        "planned": false,
+        "ticket": null,
+        "intervals": 2
+      },
+      {
+        "site_id": "MH1057",
+        "start": "2026-12-07T06:20:00Z",
+        "end": "2026-12-07T06:30:00Z",
+        "minutes": 10,
+        "cells": [
+          "MH1057-3"
+        ],
+        "planned": false,
+        "ticket": null,
+        "intervals": 2
+      },
+      {
+        "site_id": "MH8136",
+        "start": "2026-12-07T11:35:00Z",
+        "end": "2026-12-07T11:45:00Z",
+        "minutes": 10,
+        "cells": [
+          "MH8136-3"
+        ],
+        "planned": false,
+        "ticket": null,
+        "intervals": 2
+      },
+      {
+        "site_id": "MH9928",
+        "start": "2026-12-08T13:15:00Z",
+        "end": "2026-12-08T13:25:00Z",
+        "minutes": 10,
+        "cells": [
+          "MH9928-1"
+        ],
+        "planned": false,
+        "ticket": null,
+        "intervals": 2
+      }
+    ],
+    "A6_total_traffic_gb": 66151.3,
+    "A7_unplanned_incidents": 10
+  }
+}

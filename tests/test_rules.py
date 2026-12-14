@@ -1,6 +1,7 @@
 """Rule tests on a tiny synthetic feed.  Run: python -m unittest -v"""
 import csv, json, os, tempfile, unittest
 from nightshift.pipeline import load_config, run
+from nightshift.change import apply_change
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HDR = ["ingest_seq", "ts", "cell_id", "dl_bytes_total", "prb_util", "rrc_conn",
@@ -76,6 +77,60 @@ class Rules(unittest.TestCase):
         # window 00:00-01:00 UTC ends at interval 12; incident runs to 13 -> not fully inside
         r = self.build(rows, maint=[("CHG-1", "S1", "x", "2026-12-07 05:30", "2026-12-07 06:30")])
         self.assertEqual(r["answers"]["A3_unplanned_incidents"], 1)
+
+
+    def test_change_request_incremental_matches_full_run(self):
+        """Late rows (gap fill + replacement) and a stricter R5, applied from the
+        checkpoint, must give exactly what a full run over all rows gives."""
+        d = tempfile.mkdtemp()
+        with open(os.path.join(d, "cells.csv"), "w", newline="") as f:
+            w = csv.writer(f); w.writerow(["cell_id", "site_id", "cluster", "vendor", "band_mhz", "status", "decommissioned_at"])
+            w.writerows([["A-1", "A", "CL-01", "ALPHA", 700, "active", ""], ["B-1", "B", "CL-01", "ALPHA", 700, "active", ""]])
+        with open(os.path.join(d, "maint.csv"), "w", newline="") as f:
+            csv.writer(f).writerow(["ticket", "site_id", "activity", "start_ist", "end_ist"])
+        main, late = [], []
+        for i in range(40):
+            a = 0 if i in (5, 6, 7) else 300                 # A-1: interval 6 is missing, filled late -> run of 3
+            b = 0 if i in (20, 21) else 300                  # B-1: run of 2 -> not an incident under the new rule
+            if i != 6:
+                main.append((ts(i), "A-1", 1000 * i, 10, 1, 0, 1, a))
+            main.append((ts(i), "B-1", 1000 * i, 10, 1, 0, 1, b))
+        late.append((ts(6), "A-1", 6000, 10, 0, 0, 0, 0))   # fills the gap
+        late.append((ts(39), "B-1", 99000, 10, 1, 0, 1, 300))   # replaces the last reading
+        def write(path, rows, seq0):
+            with open(path, "w", newline="") as f:
+                w = csv.writer(f); w.writerow(HDR)
+                for k, r in enumerate(rows):
+                    w.writerow([seq0 + k] + list(r))
+        write(os.path.join(d, "kpi.csv"), main, 1)
+        write(os.path.join(d, "late.csv"), late, 10000)
+        cfg_path = os.path.join(d, "config.json")
+        cfg = load_config(os.path.join(ROOT, "config.json")); cfg.update(workers=2, batch_size=3)
+        with open(cfg_path, "w") as f:
+            json.dump(cfg, f)
+        cells, maint = os.path.join(d, "cells.csv"), os.path.join(d, "maint.csv")
+        before = run(os.path.join(d, "kpi.csv"), cells, maint, cfg, d, None, quiet=True, state_dir=os.path.join(d, "state"))
+        self.assertEqual(before["answers"]["A3_unplanned_incidents"], 1)          # only B-1's pair
+        after = apply_change(os.path.join(d, "late.csv"), {"incident_min_intervals": 3}, cfg_path, cells, maint,
+                             os.path.join(d, "state"), d, None, quiet=True)
+        cfg3 = dict(cfg, incident_min_intervals=3)
+        # In the merged file the late rows must still win R1: give them the higher seqs.
+        rows = [(r, 1 + k) for k, r in enumerate(main)] + [(r, 10000 + k) for k, r in enumerate(late)]
+        rows.sort(key=lambda x: (x[0][0], x[1]))
+        with open(os.path.join(d, "all.csv"), "w", newline="") as f:
+            w = csv.writer(f); w.writerow(HDR)
+            for r, seq in rows:
+                w.writerow([seq] + list(r))
+        full = run(os.path.join(d, "all.csv"), cells, maint, cfg3, os.path.join(d, "full"), None, quiet=True)
+        self.assertEqual(after["answers"], full["answers"])
+        self.assertEqual(after["incidents"], full["incidents"])
+        self.assertEqual(after["cells"], full["cells"])
+        self.assertEqual(after["answers"]["A3_unplanned_incidents"], 1)           # now A-1's run of 3
+        self.assertEqual(after["incidents"][0]["site_id"], "A")
+        self.assertEqual(after["change"]["filled_gaps"], 1)
+        self.assertEqual(after["change"]["replaced_readings"], 1)
+        self.assertEqual(after["change"]["cells_reprocessed"], 2)
+        self.assertEqual(after["change"]["feed_rows_reread"], 0)
 
 
 if __name__ == "__main__":
