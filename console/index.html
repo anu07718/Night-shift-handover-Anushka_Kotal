@@ -338,9 +338,43 @@
   .delta-up { color: var(--serious); font-weight: 600; } .delta-down { color: var(--series); font-weight: 600; } .same { color: var(--text-3); }
   .ok { color: var(--good); } .bad { color: var(--critical); }
 
-  /* ---------- note */
+  /* ---------- note & triage */
   pre.note { white-space: pre-wrap; background: var(--page); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 16px 18px;
              font: 12.5px/1.65 var(--mono); max-height: 480px; overflow: auto; margin: 0; }
+  .triage-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 14px; margin-bottom: 12px;
+                 background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-sm); }
+  .triage-head .bar { flex: 1; min-width: 140px; }
+  .triage-group { margin-top: 14px; }
+  .triage-group:first-child { margin-top: 0; }
+  .triage-group h3 { margin: 0 0 8px; font: 600 12px var(--mono); letter-spacing: 1px; text-transform: uppercase; color: var(--text-3); display: flex; align-items: center; gap: 8px; }
+  .triage-list { display: flex; flex-direction: column; gap: 8px; }
+  .triage-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 12px; align-items: center;
+                 padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-sm);
+                 transition: border-color .15s, background-color .15s, opacity .15s; }
+  .triage-item:hover { border-color: var(--line-strong); }
+  .triage-item.is-resolved { opacity: .66; background: var(--page); }
+  .triage-item.is-resolved .t-title { text-decoration: line-through; color: var(--text-2); }
+  .triage-chk { width: 18px; height: 18px; accent-color: var(--brand); cursor: pointer; margin: 0; }
+  .triage-main { min-width: 0; }
+  .triage-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+  .t-title { font: 650 13.5px var(--mono); color: var(--text); text-decoration: none; cursor: pointer; }
+  .t-title:hover { color: var(--brand); }
+  .t-sub { font-size: 12.5px; color: var(--text-2); margin-top: 2px; }
+  .triage-ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .triage-ctrl select { padding: 4px 8px; font-size: 12px; border-radius: 7px; }
+  .triage-note { width: 210px; max-width: 100%; padding: 4px 9px; font-size: 12px; border-radius: 7px;
+                 background: var(--surface); color: var(--text); border: 1px solid var(--line); }
+  .triage-note:focus { border-color: var(--brand); outline: none; box-shadow: 0 0 0 2px var(--brand-soft); }
+  .drawer-triage { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 11px 12px; margin: 12px 0; }
+  .drawer-triage .row { justify-content: space-between; margin-bottom: 8px; }
+  .drawer-triage input { width: 100%; padding: 6px 10px; font-size: 12.5px; border-radius: 8px;
+                         background: var(--surface); color: var(--text); border: 1px solid var(--line); }
+  .drawer-triage input:focus { border-color: var(--brand); outline: none; box-shadow: 0 0 0 2px var(--brand-soft); }
+  @media (max-width: 780px) {
+    .triage-item { grid-template-columns: auto minmax(0, 1fr); }
+    .triage-ctrl { grid-column: 2; }
+    .triage-note { width: 100%; flex: 1; }
+  }
   .hbar { display: grid; grid-template-columns: 82px 1fr 150px; gap: 10px; align-items: center; font-size: 13px; margin: 8px 0; }
   .hbar .track { height: 10px; background: var(--surface-3); border-radius: 99px; overflow: hidden; }
   .hbar .fill { height: 10px; background: linear-gradient(90deg, var(--series), var(--brand)); border-radius: 99px; }
@@ -386,10 +420,10 @@
 
   @media print {
     body { background: #fff; color: #000; }
-    .top, nav.side, .mob-nav, .topbtn, main > section:not(#sec-note), #sec-data, .scrim, .drawer, #tip, .toast { display: none !important; }
+    .top, nav.side, .mob-nav, .topbtn, main > section:not(#sec-note), #sec-data, #triageWrap, .scrim, .drawer, #tip, .toast { display: none !important; }
     .layout { display: block; } main { padding: 0; }
     #sec-note { border: 0; background: #fff; box-shadow: none; } #sec-note .row { display: none; }
-    pre.note { max-height: none; background: #fff; color: #000; border: 0; font-size: 11px; }
+    pre.note { display: block !important; max-height: none; background: #fff; color: #000; border: 0; font-size: 11px; }
   }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
 </style>
@@ -561,10 +595,25 @@
 
     <section id="sec-note">
       <div class="sh">
-        <div><h2>Handover note</h2><p>The note nobody left, written from the results. Sleeping cells first, because they need action.</p></div>
-        <div class="row"><button id="noteCopy">Copy</button><button id="noteDl">Download .md</button><button id="notePrint">Print</button></div>
+        <div><h2>Handover note &amp; triage</h2><p>The note nobody left, turned into a morning checklist. Check off items or add notes here or inside any detail drawer — your Markdown &amp; Slack exports update live.</p></div>
+        <div class="row">
+          <span class="seg" id="noteModeSeg"><button data-nm="triage" class="on">Triage</button><button data-nm="md">Markdown</button></span>
+          <button id="noteCopy">Copy .md</button>
+          <button id="noteSlack">Copy Slack brief</button>
+          <button id="noteDl">Download .md</button>
+          <button id="notePrint">Print</button>
+        </div>
       </div>
-      <pre class="note" id="note"></pre>
+      <div id="triageWrap">
+        <div class="triage-head">
+          <b id="triageCount" class="mono" style="font-size:12.5px">0 / 0 handled</b>
+          <div class="bar"><div id="triageBar"></div></div>
+          <label class="ctl" style="font-size:12.5px"><input type="checkbox" id="triageHide"> Hide resolved</label>
+          <button id="triageReset" class="ghost" style="padding:4px 9px;font-size:12px">Reset</button>
+        </div>
+        <div id="triageList"></div>
+      </div>
+      <pre class="note" id="note" hidden></pre>
     </section>
 
     <div class="two" id="sec-data">
@@ -988,11 +1037,13 @@ const div = html => { const d = document.createElement('div'); d.innerHTML = htm
 function openIncident(id) {
   const i = D.incidents.find(x => x.id === id); if (!i) return;
   const s = ivOf(i.start), e = ivOf(i.end), a = Math.max(0, s - 24), b = Math.min(NI, e + 24);
+  const tKey = `inc:${i.site_id}:${i.start}`;
   const nodes = [div(`${incPill(i)} ${!i.planned && i.overlapping_windows.length ? `<span class="muted" style="font-size:12px">overlaps ${i.overlapping_windows.join(', ')} but runs outside it</span>` : ''}` +
     kv([['Start', `${fmtIso(i.start, false)}<small class="faint" style="display:block;font-size:11px;font-weight:400">${other(i.start)}</small>`], ['End', `${fmtIso(i.end, false)}<small class="faint" style="display:block;font-size:11px;font-weight:400">${other(i.end)}</small>`], ['Duration', dur(i.minutes)],
-        ['Cells down', `${i.cells.length} of 3`], ['Cluster', i.cluster], ['Vendor', i.vendor]]) +
-    (i.planned ? `<h4>Maintenance window</h4><div>${i.ticket} · ${esc(i.activity)}. The outage sits fully inside the approved window, so it is planned (R6).</div>` : '') +
-    `<h4>The site's cells, 2 h before to 2 h after (${fmtIv(a, false)}–${fmtIv(b, false)} ${TZ})</h4>`)];
+        ['Cells down', `${i.cells.length} of 3`], ['Cluster', i.cluster], ['Vendor', i.vendor]]))];
+  if (!i.planned) nodes.push(drawerTriageBox(tKey, `Triage · ${i.id} (${i.site_id})`));
+  nodes.push(div((i.planned ? `<h4>Maintenance window</h4><div>${i.ticket} · ${esc(i.activity)}. The outage sits fully inside the approved window, so it is planned (R6).</div>` : '') +
+    `<h4>The site's cells, 2 h before to 2 h after (${fmtIv(a, false)}–${fmtIv(b, false)} ${TZ})</h4>`));
   [1, 2, 3].forEach(n => { const c = cellById[`${i.site_id}-${n}`]; if (!c) return; const row = div(`<div class="row" style="justify-content:space-between;font-size:12px;margin:8px 0 3px"><a href="#" data-c="${c.id}" class="mono">${c.id}</a><span class="faint">${i.cells.includes(c.id) ? 'down in this incident' : 'stayed up'}</span></div>`); row.append(strip(c, a, b)); nodes.push(row); });
   nodes.push(div(`<div class="legend" style="margin-top:8px">${[['up', C.up], ['down', C.down], ['partial', C.partial], ['no traffic', C.quiet], ['missing', C.missing]].map(([l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join('')}</div>
     <h4>Per cell</h4><table><tbody>${i.parts.map(p => `<tr><td class="mono">${p.cell_id}</td><td class="mono">${fmtIso(p.start, false)}–${fmtIso(p.end, false)}</td><td class="num">${p.intervals} intervals</td></tr>`).join('')}</tbody></table>
@@ -1005,7 +1056,10 @@ function openCell(id) {
   const s = D.sleeping.find(x => x.cell_id === id), inc = incByCell[id] || [];
   const tags = `${s ? pill(C.sleep, 'sleeping suspect', 'p-warn') + ' ' : ''}${inc.some(x => !x.planned) ? pill(C.down, 'had an unplanned outage', 'p-alert') + ' ' : ''}${inc.some(x => x.planned) ? pill(C.planned, 'planned work', 'p-planned') + ' ' : ''}${c.decommissioned_at ? pill(C.text3, 'decommissioned ' + fmtIso(c.decommissioned_at)) : ''}${!s && !inc.length && !c.decommissioned_at ? pill(C.good, 'nothing unusual', 'p-good') : ''}`;
   const nodes = [div(tags + kv([['Traffic, 48 h', n2(c.gb) + ' GB'], ['Availability', c.avail_pct != null ? c.avail_pct.toFixed(2) + '%' : '—'], ['Down time', dur(c.down_minutes ?? 0)],
-        ['Drop-call rate', c.drop_rate_pct != null ? c.drop_rate_pct.toFixed(2) + '%' : '—'], ['Mean PRB', c.mean_prb != null ? c.mean_prb.toFixed(1) + '%' : '—'], ['Counter restarts', c.restarts]]) + `<h4>Status, all 48 hours</h4>`)];
+        ['Drop-call rate', c.drop_rate_pct != null ? c.drop_rate_pct.toFixed(2) + '%' : '—'], ['Mean PRB', c.mean_prb != null ? c.mean_prb.toFixed(1) + '%' : '—'], ['Counter restarts', c.restarts]]))];
+  if (s) nodes.push(drawerTriageBox(`sleep:${s.cell_id}`, `Handover triage · sleeping cell ${s.cell_id}`));
+  inc.filter(x => !x.planned).forEach(x => nodes.push(drawerTriageBox(`inc:${x.site_id}:${x.start}`, `Handover triage · ${x.id} (${x.site_id})`)));
+  nodes.push(div(`<h4>Status, all 48 hours</h4>`));
   const st = div(''); st.append(strip(c, 0, NI, 18)); nodes.push(st);
   nodes.push(div(`<div class="row faint" style="justify-content:space-between;font-size:11px;margin-top:3px"><span>${fmtIv(0)}</span><span>${fmtIv(288)}</span><span>${fmtIv(NI)}</span></div><h4>Traffic level, all 48 hours</h4>${trafficSpark(c)}`));
   if (s) { const sd = div(`<h4>Why it is a suspect</h4><div style="font-size:13px;margin-bottom:8px">Silent ${fmtIso(s.start)}–${fmtIso(s.end, false)} ${TZ} (${dur(s.minutes)}): availability 300/300 s, 0 users, 0 bytes, while it carried traffic in ${Math.round(s.yesterday_busy_fraction * 100)}% of the same slots yesterday. About <b>${n2(s.expected_gb)} GB</b> is missing.</div>${sleepChart(s, 520, 170)}`); bindSleepHover(sd, s); nodes.push(sd); }
@@ -1106,19 +1160,139 @@ function startLive() {
     if (es && es.readyState !== EventSource.OPEN) fetch('health').then(r => r.json()).then(h => stopLive(h.live_busy ? 'Someone else is running a replay. Try again in a minute.' : 'Connection closed.')).catch(() => stopLive('Server unreachable.')); });
 }
 
-// ================================================================ note, data, bench
+// ================================================================ note, triage, data, bench
+const TRIAGE_KEY = 'nd-triage-v1';
+const STATUS_LABELS = { open: 'Open', investigating: 'Investigating', ticketed: 'Ticket raised', resolved: 'Resolved' };
+let triageState = (() => { try { return JSON.parse(localStorage.getItem(TRIAGE_KEY) || '{}'); } catch (e) { return {}; } })();
+let noteMode = 'triage', hideResolved = false;
+function saveTriage() { try { localStorage.setItem(TRIAGE_KEY, JSON.stringify(triageState)); } catch (e) {} }
+function getTriage(k) { return triageState[k] || { status: 'open', note: '' }; }
+function setTriage(k, patch, reRenderList = true) {
+  const cur = getTriage(k), next = { ...cur, ...patch };
+  if (next.status === 'open' && !next.note.trim()) delete triageState[k];
+  else triageState[k] = next;
+  saveTriage();
+  $('note').textContent = noteText();
+  if (reRenderList) renderTriage();
+}
+function drawerTriageBox(k, label) {
+  const t = getTriage(k);
+  const el = div(`<div class="drawer-triage">
+    <div class="row"><span class="eyebrow" style="font-size:10px">${esc(label)}</span>
+      <select aria-label="Triage status">${Object.entries(STATUS_LABELS).map(([v, l]) => `<option value="${v}"${t.status === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+    <input type="text" value="${esc(t.note)}" placeholder="Add handover note (e.g. remote reset sent, ticket #…)" aria-label="Triage note">
+  </div>`);
+  el.querySelector('select').onchange = e => { setTriage(k, { status: e.target.value }); toast(`Marked ${STATUS_LABELS[e.target.value]}`); };
+  el.querySelector('input').oninput = e => setTriage(k, { note: e.target.value });
+  return el;
+}
+function triageGroups() {
+  const idle = D.maintenance.filter(w => !w.incident);
+  const sortedInc = [...unplanned].sort((a, b) => b.minutes * b.cells.length - a.minutes * a.cells.length);
+  const groups = [
+    {
+      title: `1. Needs action now · sleeping cells (${D.sleeping.length})`,
+      items: D.sleeping.map(s => ({
+        key: `sleep:${s.cell_id}`,
+        title: s.cell_id,
+        open: () => openCell(s.cell_id),
+        badge: pill(C.sleep, 'sleeping', 'p-warn'),
+        sub: `${s.vendor} · ${s.cluster} · silent ${fmtIso(s.start)}–${fmtIso(s.end, false)} ${TZ} (${dur(s.minutes)}) · ~${n2(s.expected_gb)} GB missing`,
+      })),
+    },
+    {
+      title: `2. Unplanned outages (${sortedInc.length}), biggest first`,
+      items: sortedInc.map(i => ({
+        key: `inc:${i.site_id}:${i.start}`,
+        title: `${i.id} · ${i.site_id}`,
+        open: () => openIncident(i.id),
+        badge: pill(C.down, `${i.cells.length}/3 down`, 'p-alert'),
+        sub: `${i.vendor} · ${i.cluster} · ${fmtIso(i.start)}–${fmtIso(i.end, false)} ${TZ} (${dur(i.minutes)}): ${i.cells.join(', ')}${i.overlapping_windows.length ? ` · escapes ${i.overlapping_windows.join(', ')}` : ''}`,
+      })),
+    },
+  ];
+  if (idle.length) {
+    groups.push({
+      title: `3. Maintenance windows with no outage (${idle.length})`,
+      items: idle.map(w => ({
+        key: `win:${w.ticket}`,
+        title: `${w.ticket} · ${w.site_id}`,
+        open: () => openCell(w.site_id + '-1'),
+        badge: pill(C.planned, 'verify work', 'p-planned'),
+        sub: `${esc(w.activity)} · ${fmtIso(w.start)}–${fmtIso(w.end, false)} ${TZ} · confirm whether work happened`,
+      })),
+    });
+  }
+  if (CHG && VIEW === 'before' && CHG.incidents_added.length) {
+    groups.push({
+      title: `4. Added by late rows (${CHG.incidents_added.length})`,
+      items: CHG.incidents_added.map(i => ({
+        key: `inc:${i.site_id}:${i.start}`,
+        title: `NEW · ${i.site_id}`,
+        open: () => goView('after'),
+        badge: pill(C.down, 'late batch', 'p-alert'),
+        sub: `${fmtIso(i.start)}–${fmtIso(i.end, false)} ${TZ} · ${i.cells.length} cells down (${i.planned ? 'planned' : 'unplanned'})`,
+      })),
+    });
+  }
+  return groups;
+}
+function renderTriage() {
+  const groups = triageGroups(), all = groups.flatMap(g => g.items);
+  const done = all.filter(it => getTriage(it.key).status === 'resolved').length;
+  const active = all.filter(it => getTriage(it.key).status !== 'open').length;
+  $('triageCount').textContent = `${done} / ${all.length} resolved` + (active > done ? ` (${active - done} in progress)` : '');
+  $('triageBar').style.width = all.length ? (done / all.length * 100).toFixed(1) + '%' : '0%';
+  const host = $('triageList');
+  host.innerHTML = groups.map((g, gi) => {
+    const visible = g.items.filter(it => !hideResolved || getTriage(it.key).status !== 'resolved');
+    if (!visible.length) return '';
+    return `<div class="triage-group"><h3>${g.title}</h3><div class="triage-list">` + visible.map((it, ii) => {
+      const t = getTriage(it.key), res = t.status === 'resolved';
+      return `<div class="triage-item${res ? ' is-resolved' : ''}" data-key="${esc(it.key)}" data-g="${gi}" data-i="${g.items.indexOf(it)}">
+        <input type="checkbox" class="triage-chk" ${res ? 'checked' : ''} aria-label="Mark ${esc(it.title)} resolved">
+        <div class="triage-main">
+          <div class="triage-top"><a href="#" class="t-title">${esc(it.title)}</a>${it.badge}</div>
+          <div class="t-sub">${it.sub}</div>
+        </div>
+        <div class="triage-ctrl">
+          <select aria-label="Status">${Object.entries(STATUS_LABELS).map(([v, l]) => `<option value="${v}"${t.status === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
+          <input type="text" class="triage-note" value="${esc(t.note)}" placeholder="Add note…" aria-label="Triage note">
+        </div>
+      </div>`;
+    }).join('') + `</div></div>`;
+  }).join('') || '<div class="empty">All handover items resolved. Uncheck “Hide resolved” to review them.</div>';
+
+  host.querySelectorAll('.triage-item').forEach(row => {
+    const key = row.dataset.key, item = groups[+row.dataset.g].items[+row.dataset.i];
+    row.querySelector('.t-title').onclick = e => { e.preventDefault(); item.open(); };
+    row.querySelector('.triage-chk').onchange = e => setTriage(key, { status: e.target.checked ? 'resolved' : 'open' });
+    row.querySelector('select').onchange = e => setTriage(key, { status: e.target.value });
+    row.querySelector('.triage-note').oninput = e => setTriage(key, { note: e.target.value }, false);
+  });
+}
+function renderNote() {
+  $('note').textContent = noteText();
+  renderTriage();
+}
+function noteLine(key, text) {
+  const t = getTriage(key), box = t.status === 'resolved' ? 'x' : ' ';
+  const tag = t.status !== 'open' && t.status !== 'resolved' ? ` [${STATUS_LABELS[t.status].toUpperCase()}]` : '';
+  const nt = t.note.trim() ? ` — *Note: ${t.note.trim()}*` : '';
+  return `- [${box}]${tag} ${text}${nt}`;
+}
 function noteText() {
   const A = D.answers, Q = D.quality, z = TZ, L = [];
   L.push(`# Night shift handover — ${fmt(T0)} to ${fmt(T0 + NI * STEP)} ${z}`, '');
   L.push(`**Summary:** ${unplanned.length} unplanned site outages, ${planned.length} planned, ${A.A5_sleeping_cells.length} sleeping cells. The network carried ${n2(A.A2_total_traffic_gb)} GB; mean PRB ${n2(A.A4_mean_prb_pct)}%.`, '');
   L.push(`## 1. Needs action now: sleeping cells (${D.sleeping.length})`, 'They report full availability but served nobody while they were busy at the same time yesterday. They will not alarm by themselves. Suggest a remote reset, then raise with the vendor if it does not recover.');
-  D.sleeping.forEach(s => L.push(`- [ ] **${s.cell_id}** (${s.vendor}, ${s.cluster}) silent ${fmtIso(s.start)}–${fmtIso(s.end, false)} ${z}, ${dur(s.minutes)}, ~${n2(s.expected_gb)} GB missing vs yesterday`));
+  D.sleeping.forEach(s => L.push(noteLine(`sleep:${s.cell_id}`, `**${s.cell_id}** (${s.vendor}, ${s.cluster}) silent ${fmtIso(s.start)}–${fmtIso(s.end, false)} ${z}, ${dur(s.minutes)}, ~${n2(s.expected_gb)} GB missing vs yesterday`)));
   L.push('', `## 2. Unplanned outages (${unplanned.length}), biggest first`);
-  [...unplanned].sort((a, b) => b.minutes * b.cells.length - a.minutes * a.cells.length).forEach(i => L.push(`- [ ] ${i.id} **${i.site_id}** (${i.vendor}, ${i.cluster}) ${fmtIso(i.start)}–${fmtIso(i.end, false)} ${z}, ${dur(i.minutes)}, ${i.cells.length} cell${i.cells.length > 1 ? 's' : ''} down: ${i.cells.join(', ')}${i.overlapping_windows.length ? ` — overlaps ${i.overlapping_windows.join(', ')} but runs outside it, check with the field team` : ''}`));
+  [...unplanned].sort((a, b) => b.minutes * b.cells.length - a.minutes * a.cells.length).forEach(i => L.push(noteLine(`inc:${i.site_id}:${i.start}`, `${i.id} **${i.site_id}** (${i.vendor}, ${i.cluster}) ${fmtIso(i.start)}–${fmtIso(i.end, false)} ${z}, ${dur(i.minutes)}, ${i.cells.length} cell${i.cells.length > 1 ? 's' : ''} down: ${i.cells.join(', ')}${i.overlapping_windows.length ? ` — overlaps ${i.overlapping_windows.join(', ')} but runs outside it, check with the field team` : ''}`)));
   L.push('', `## 3. Planned work (${planned.length})`);
   planned.forEach(i => L.push(`- ${i.ticket} ${i.site_id} ${i.activity}: down ${fmtIso(i.start, false)}–${fmtIso(i.end, false)} ${z}, inside the window`));
   const idle = D.maintenance.filter(w => !w.incident);
-  if (idle.length) L.push(`- [ ] No outage seen for ${idle.map(w => `${w.ticket} (${w.site_id})`).join(', ')}: confirm whether the work actually happened.`);
+  idle.forEach(w => L.push(noteLine(`win:${w.ticket}`, `No outage seen for ${w.ticket} (${w.site_id}): confirm whether the work actually happened.`)));
   L.push('', '## 4. Also noted');
   L.push(`- ${decomCells.length} cells were decommissioned during the period; silence after that is expected: ${decomCells.map(c => c.id).join(', ')}.`);
   L.push(`- Feed quality: ${n0(Q.duplicate_rows_dropped)} duplicate rows dropped, ${n0(Q.missing_readings)} readings never arrived, ${Q.counter_restarts} counter restarts, ${n0(Q.prb_empty)} empty PRB values.`);
@@ -1127,9 +1301,23 @@ function noteText() {
     L.push('', `## 5. Change request ${VIEW === 'after' ? '(applied in this note)' : '(this note shows the night before it)'}`);
     L.push(`- ${CHG.late_rows} late rows arrived from an offline collector (${CHG.filled_gaps} filled gaps, ${CHG.replaced_readings} replaced readings); an incident now needs ${CHG.config_changes.incident_min_intervals ? CHG.config_changes.incident_min_intervals[1] : 3} down intervals in a row.`);
     L.push(`- Traffic ${n2(CHG.before.A2)} → ${n2(CHG.A6_total_traffic_gb)} GB; unplanned incidents ${CHG.before.A3} → ${CHG.A7_unplanned_incidents}.`);
-    CHG.incidents_added.forEach(i => L.push(`- [ ] New: **${i.site_id}** ${fmtIso(i.start)}–${fmtIso(i.end, false)} ${z}, ${i.cells.length} cells down (${i.planned ? 'planned' : 'unplanned'}), only visible once the late rows arrived.`));
+    CHG.incidents_added.forEach(i => L.push(noteLine(`inc:${i.site_id}:${i.start}`, `New: **${i.site_id}** ${fmtIso(i.start)}–${fmtIso(i.end, false)} ${z}, ${i.cells.length} cells down (${i.planned ? 'planned' : 'unplanned'}), only visible once the late rows arrived.`)));
   }
   return L.join('\n');
+}
+function slackBrief() {
+  const A = D.answers, groups = triageGroups(), all = groups.flatMap(g => g.items);
+  const done = all.filter(it => getTriage(it.key).status === 'resolved').length;
+  const openSleep = D.sleeping.filter(s => getTriage(`sleep:${s.cell_id}`).status !== 'resolved');
+  const openInc = [...unplanned].sort((a, b) => b.minutes * b.cells.length - a.minutes * a.cells.length).filter(i => getTriage(`inc:${i.site_id}:${i.start}`).status !== 'resolved');
+  const lines = [
+    `*Night Desk Handover* (${fmt(T0)}–${fmt(T0 + NI * STEP)} ${TZ}${VIEW === 'after' ? ' · After change' : ''})`,
+    `• Traffic: *${n2(A.A2_total_traffic_gb)} GB* | Mean PRB: *${n2(A.A4_mean_prb_pct)}%* | Clean readings: *${n0(A.A1_clean_readings)}*`,
+    `• Unplanned outages: *${unplanned.length}* (${planned.length} planned) | Sleeping cells: *${D.sleeping.length}* | Triage: *${done}/${all.length} resolved*`,
+  ];
+  if (openSleep.length) lines.push('', `*Open sleeping cells (${openSleep.length}):* ` + openSleep.map(s => { const t = getTriage(`sleep:${s.cell_id}`); return `${s.cell_id} (~${n2(s.expected_gb)} GB${t.note.trim() ? ': ' + t.note.trim() : ''})`; }).join(', '));
+  if (openInc.length) lines.push('', `*Top open outages (${openInc.length}):*`, ...openInc.slice(0, 5).map(i => { const t = getTriage(`inc:${i.site_id}:${i.start}`); return `• ${i.site_id} (${i.cells.length}/3 cells, ${dur(i.minutes)}, ${fmtIso(i.start, false)}–${fmtIso(i.end, false)} ${TZ})${t.status !== 'open' ? ` [${STATUS_LABELS[t.status]}]` : ''}${t.note.trim() ? ` — ${t.note.trim()}` : ''}`; }));
+  return lines.join('\n');
 }
 function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
 const csvCell = v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
@@ -1192,7 +1380,7 @@ function setTheme(t) {
   syncColors(); closeDrawer(); renderAll(); toast(t === 'light' ? 'Day desk: light theme' : 'Night desk: dark theme');
 }
 function setTZ(t) { TZ = t; document.querySelectorAll('#tzSeg button').forEach(b => b.classList.toggle('on', b.dataset.tz === t)); closeDrawer(); renderAll(); }
-function renderAll() { renderHeader(); renderHero(); renderChange(); renderTimeline(); renderInc(); renderSleep(); renderMap(); renderTraffic(); renderScore(); renderMaint(); renderData(); $('note').textContent = noteText(); }
+function renderAll() { renderHeader(); renderHero(); renderChange(); renderTimeline(); renderInc(); renderSleep(); renderMap(); renderTraffic(); renderScore(); renderMaint(); renderData(); renderNote(); }
 
 $('vendorF').innerHTML += [...new Set(D.cells.map(c => c.vendor))].sort().map(v => `<option>${v}</option>`).join('');
 $('clusterF').innerHTML += [...new Set(D.cells.map(c => c.cluster))].sort().map(v => `<option>${v}</option>`).join('');
@@ -1215,6 +1403,10 @@ $('topFind').addEventListener('change', e => { findCellInput(e.target); e.target
 seg('modeSeg', 'm', m => { mode = m; renderMap(); });
 seg('incSeg', 'f', f => { incFilter = f; renderInc(); });
 seg('scoreSeg', 's', s => { scoreBy = s; renderScore(); });
+seg('noteModeSeg', 'nm', m => { noteMode = m; $('triageWrap').hidden = m !== 'triage'; $('note').hidden = m !== 'md'; });
+$('triageHide').onchange = e => { hideResolved = e.target.checked; renderTriage(); };
+$('triageReset').onclick = () => { triageState = {}; saveTriage(); renderNote(); toast('Triage checklist cleared'); };
+$('noteSlack').onclick = () => navigator.clipboard.writeText(slackBrief()).then(() => toast('Slack brief copied'), () => toast('Copy blocked'));
 document.querySelectorAll('#tzSeg button').forEach(b => b.onclick = () => setTZ(b.dataset.tz));
 $('themeBtn').onclick = () => setTheme(theme() === 'light' ? 'dark' : 'light');
 if (CHG) {
