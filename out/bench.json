@@ -6,27 +6,27 @@
   "results": [
     {
       "workers": 1,
-      "median_rows_per_second": 250232,
-      "best": 252487,
-      "worst": 248050,
+      "median_rows_per_second": 227006,
+      "best": 241775,
+      "worst": 222522,
       "runs": 5,
       "speedup": 1.0
     },
     {
       "workers": 2,
-      "median_rows_per_second": 416532,
-      "best": 421461,
-      "worst": 408781,
+      "median_rows_per_second": 387005,
+      "best": 395203,
+      "worst": 359836,
       "runs": 5,
-      "speedup": 1.66
+      "speedup": 1.7
     },
     {
       "workers": 4,
-      "median_rows_per_second": 558964,
-      "best": 653513,
-      "worst": 547895,
+      "median_rows_per_second": 576929,
+      "best": 656112,
+      "worst": 529007,
       "runs": 5,
-      "speedup": 2.23
+      "speedup": 2.54
     }
   ]
 }
