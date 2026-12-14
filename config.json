@@ -1,0 +1,21 @@
+{
+  "workers": 4,
+  "batch_size": 2000,
+
+  "interval_minutes": 5,
+  "max_lateness_minutes": 120,
+
+  "bytes_per_gb": 1000000000,
+
+  "prb_scale_by_vendor": { "ALPHA": 1, "BRAVO": 1, "CHARLIE": 100 },
+
+  "down_avail_sec": 0,
+  "incident_min_intervals": 2,
+  "missing_row_breaks_down_run": true,
+  "merge_touching_incidents": false,
+  "maintenance_tz_offset_minutes": 330,
+
+  "sleep_full_avail_sec": 300,
+  "sleep_min_intervals": 12,
+  "sleep_min_baseline_busy_fraction": 0.8
+}

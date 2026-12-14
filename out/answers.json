@@ -1,0 +1,32 @@
+{
+  "answers": {
+    "A1_clean_readings": 272605,
+    "A2_total_traffic_gb": 66150.42,
+    "A3_unplanned_incidents": 14,
+    "A4_mean_prb_pct": 42.15,
+    "A5_sleeping_cells": [
+      "MH1235-1",
+      "MH2313-3",
+      "MH6292-2",
+      "MH7754-2",
+      "MH8722-2"
+    ]
+  },
+  "quality": {
+    "rows_read": 278059,
+    "clean_readings": 272605,
+    "duplicate_rows_dropped": 5454,
+    "rows_later_than_allowed": 0,
+    "unknown_cells": 0,
+    "prb_empty": 1391,
+    "counter_restarts": 74,
+    "missing_readings": 2038,
+    "cell_incidents": 40,
+    "site_incidents": 21,
+    "planned_incidents": 7,
+    "decommissioned_cells": 7,
+    "workers": 4,
+    "seconds": 1.12,
+    "stream_seconds": 0.91
+  }
+}
