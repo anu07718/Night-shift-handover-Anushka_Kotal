@@ -27,7 +27,8 @@ RECEIPT: DGP1.eyJ2IjoxLCJyIjoiMjMxMDU1IiwibiI6IkFudXNoa2EgS290YWwiLCJzIjoxNzk3Mj
 10. [HTTP API](#http-api)
 11. [What I cut](#what-i-cut)
 12. [Assumptions](#assumptions)
-13. [Project layout](#project-layout)
+13. [Tech stack](#tech-stack)
+14. [Project layout](#project-layout)
 
 ---
 
@@ -326,6 +327,17 @@ The console's **Rule lab** does the same, as does `GET /api/whatif?incident_min_
 - An incident covers [first down interval, last down interval + 5 min). Incidents are merged only if they share time; touching is not enough. Merging touching ones too would also give 21 here.
 - "Fully inside" means window start ≤ incident start and incident end ≤ window end, after converting IST to UTC.
 - The late rows are accepted even though they break R2's 2-hour limit, because the change request says to apply them. In the live stream, a row that late would still be counted as `rows_later_than_allowed`.
+
+## Tech stack
+
+| Layer | Technology | Notes |
+|---|---|---|
+| **Streaming pipeline & change engine** | Python 3.10+ (stdlib only) | `multiprocessing`, `zlib.crc32` routing, `pickle` per-worker checkpoints (`nightshift/`) |
+| **Web server & live stream** | Python `ThreadingHTTPServer` + SSE | Standard-library HTTP server, JSON endpoints, and Server-Sent Events (`serve.py`) |
+| **Operations console** | Single-file HTML5, CSS3, Vanilla JS | Day/Night CSS variables, Canvas (480-cell map & drawer strips), SVG (charts & timeline), `localStorage` triage state (`console/index.html`) |
+| **PDF export** | CSS `@media print` + headless Chrome/Edge | In-browser **Full Report PDF** button & `tools/export_pdf.py` |
+| **Testing & verification** | `unittest`, `pandas` *(optional)* | Rule & checkpoint tests (`tests/test_rules.py`), independent batch check (`tools/crosscheck.py`), throughput bench (`tools/bench.py`) |
+| **Deployment** | Render (`render.yaml`) | Free Python 3.12.7 web service with `/health` check |
 
 ## Project layout
 
