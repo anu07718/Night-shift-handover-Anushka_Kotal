@@ -1,0 +1,15 @@
+# Render blueprint: one free Python web service.
+# Build runs the pipeline (so the deploy proves it works); start serves the console + live replay.
+services:
+  - type: web
+    name: night-shift-handover
+    runtime: python
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: python -m nightshift.pipeline
+    startCommand: python serve.py
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7

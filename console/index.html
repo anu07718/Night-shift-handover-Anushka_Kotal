@@ -95,6 +95,20 @@
   ul.notes b { color: var(--text); font-weight: 600; }
   code { font-family: var(--mono); font-size: 12px; background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
   .empty { color: var(--text-2); padding: 20px; text-align: center; }
+  .bar { height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; }
+  .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  .ticker { max-height: 260px; overflow: auto; font: 12px var(--mono); border: 1px solid var(--line);
+            border-radius: 6px; background: var(--page); }
+  .ticker div { padding: 4px 10px; border-bottom: 1px solid var(--grid); }
+  .ticker .t { color: var(--text-3); margin-right: 8px; }
+  pre.note { white-space: pre-wrap; background: var(--page); border: 1px solid var(--line); border-radius: 6px;
+             padding: 14px; font: 12.5px/1.55 var(--mono); max-height: 460px; overflow: auto; margin: 0; }
+  input[type=search] { background: var(--surface-2); color: var(--text); border: 1px solid var(--line);
+                       border-radius: 6px; padding: 5px 10px; font: inherit; font-size: 13px; width: 170px; }
+  .hbar { display: grid; grid-template-columns: 80px 1fr 150px; gap: 8px; align-items: center; font-size: 13px; margin: 6px 0; }
+  .hbar .track { height: 10px; }
+  .hbar .fill { height: 10px; background: var(--accent); border-radius: 0 4px 4px 0; }
+  .ok { color: var(--good); } .bad { color: var(--critical); }
 </style>
 </head>
 <body>
@@ -118,6 +132,27 @@
     <div class="tiles" id="tiles"></div>
   </section>
 
+  <section id="liveSec">
+    <div class="row" style="justify-content:space-between; align-items:start">
+      <div>
+        <h2>Live replay</h2>
+        <p class="hint" id="liveHint">Replays <code>kpi_5min.csv</code> through the real streaming pipeline on the server, as if the night were happening now. Incidents and sleeping cells appear the moment the workers confirm them (2 hours of feed time after the fact, because rows can be 2 hours late).</p>
+      </div>
+      <div class="row">
+        <label class="ctl">Speed
+          <select id="liveSpeed"><option value="12">48 h in 48 s</option><option value="24" selected>48 h in 24 s</option><option value="96">48 h in 6 s</option><option value="600">as fast as possible</option></select>
+        </label>
+        <label class="ctl">Workers
+          <select id="liveWorkers"><option>1</option><option>2</option><option selected>4</option></select>
+        </label>
+        <button id="liveBtn">Start replay</button>
+      </div>
+    </div>
+    <div class="bar"><div id="liveBar"></div></div>
+    <div class="tiles" id="liveStats" style="margin:12px 0"></div>
+    <div class="ticker" id="liveTicker"><div class="t" style="padding:10px">Press “Start replay”.</div></div>
+  </section>
+
   <section>
     <h2>Network traffic</h2>
     <p class="hint">Downlink volume across all cells per 5-minute interval (R3). Red ticks mark the start of unplanned incidents, violet ticks planned ones.</p>
@@ -133,6 +168,7 @@
       <span class="seg" id="incSeg">
         <button data-f="unplanned" class="on">Unplanned</button><button data-f="planned">Planned</button><button data-f="all">All</button>
       </span>
+      <button id="incCsv">Export CSV</button>
     </div>
     <div class="scroll"><table id="incTable"></table></div>
   </section>
@@ -160,6 +196,8 @@
           <select id="clusterF"><option value="">All</option></select>
         </label>
         <label class="ctl"><input type="checkbox" id="maintF" checked> Maintenance windows</label>
+        <input type="search" id="find" placeholder="Find cell or site…" list="cellList">
+        <datalist id="cellList"></datalist>
       </div>
     </div>
     <div class="legend" id="mapLegend"></div>
@@ -171,9 +209,20 @@
   </section>
 
   <section>
-    <h2>Sleeping-cell suspects</h2>
+    <div class="row" style="justify-content:space-between"><h2>Sleeping-cell suspects</h2><button id="sleepCsv">Export CSV</button></div>
     <p class="hint" id="sleepHint"></p>
     <div class="cards" id="sleepCards"></div>
+  </section>
+
+  <section>
+    <div class="row" style="justify-content:space-between">
+      <div>
+        <h2>Handover note</h2>
+        <p class="hint">Written from the results, ready to paste into the shift log or a chat.</p>
+      </div>
+      <div class="row"><button id="noteCopy">Copy</button><button id="noteDl">Download .md</button></div>
+    </div>
+    <pre class="note" id="note"></pre>
   </section>
 
   <div class="two">
@@ -186,6 +235,8 @@
       <h2>Data quality and notes</h2>
       <p class="hint">What the pipeline cleaned up on the way in.</p>
       <div class="tiles" id="dq"></div>
+      <h3 style="font-size:14px;margin:16px 0 2px">Throughput</h3>
+      <div id="bench" class="hint"></div>
       <ul class="notes" id="notes"></ul>
     </section>
   </div>
@@ -491,8 +542,122 @@ function renderDQ() {
     `<b>Late rows:</b> rows arrive up to 115 minutes behind the newest interval. The pipeline holds each interval open for 2 hours (R2) before using it; ${Q.rows_later_than_allowed} rows broke that rule.`,
     `<b>Decommissioned:</b> ${Q.decommissioned_cells} cells stop reporting at their decommission time. That silence is shown dark, not as missing or down.`,
     `<b>Maintenance:</b> windows are in IST (UTC+05:30) and are converted before comparing. ${D.maintenance.filter(w => !w.incident).length} approved windows saw no outage.`,
-    `Pipeline ran with ${Q.workers} workers in ${Q.seconds} s.`,
+    `This build ran with ${Q.workers} workers: ${Q.rows_read.toLocaleString('en-US')} rows in ${Q.stream_seconds} s (${(Q.rows_per_second || 0).toLocaleString('en-US')} rows/s).`,
   ].map(s => `<li>${s}</li>`).join('');
+}
+
+// ------------------------------------------------------------ throughput
+function renderBench() {
+  const B = D.bench, host = document.getElementById('bench');
+  if (!B) { host.textContent = 'Run python tools/bench.py to measure.'; return; }
+  const max = Math.max(...B.results.map(r => r.median_rows_per_second));
+  host.innerHTML = `Median of ${B.results[0].runs} runs over all ${B.rows.toLocaleString('en-US')} rows, ${B.cpus} CPUs, Python ${B.python}.` +
+    B.results.map(r => `<div class="hbar"><span>${r.workers} worker${r.workers > 1 ? 's' : ''}</span>
+      <div class="track"><div class="fill" style="width:${(r.median_rows_per_second / max * 100).toFixed(1)}%"></div></div>
+      <span class="mono" style="text-align:right">${r.median_rows_per_second.toLocaleString('en-US')}/s · ${r.speedup}×</span></div>`).join('');
+}
+
+// ------------------------------------------------------------ handover note
+function noteText() {
+  const A = D.answers, Q = D.quality, z = TZ;
+  const L = [];
+  L.push(`# Night shift handover — ${fmt(T0)} to ${fmt(T0 + NI * STEP)} ${z}`, '');
+  L.push(`**Summary:** ${unplanned.length} unplanned site incidents, ${D.incidents.length - unplanned.length} planned, ${A.A5_sleeping_cells.length} sleeping cells. Network carried ${n2(A.A2_total_traffic_gb)} GB; mean PRB ${n2(A.A4_mean_prb_pct)}%.`, '');
+  L.push(`## Needs action: sleeping cells (${D.sleeping.length})`);
+  L.push('These report full availability but served nobody while they were busy at the same time yesterday. Suggest a remote reset / check with the vendor.');
+  D.sleeping.forEach(s => L.push(`- **${s.cell_id}** (${s.vendor}, ${s.cluster}) silent ${fmtIso(s.start)}–${fmtIso(s.end, false)} ${z}, ${Math.floor(s.minutes / 60)} h ${s.minutes % 60} min, ~${n2(s.expected_gb)} GB missing vs yesterday`));
+  L.push('', `## Unplanned incidents (${unplanned.length})`);
+  const worst = [...unplanned].sort((a, b) => b.minutes * b.cells.length - a.minutes * a.cells.length);
+  worst.forEach(i => L.push(`- ${i.id} **${i.site_id}** (${i.vendor}, ${i.cluster}) ${fmtIso(i.start)}–${fmtIso(i.end, false)} ${z}, ${i.minutes} min, ${i.cells.length} cell${i.cells.length > 1 ? 's' : ''} down: ${i.cells.join(', ')}${i.overlapping_windows.length ? ` — overlaps ${i.overlapping_windows.join(', ')} but runs outside it` : ''}`));
+  L.push('', `## Planned work (${D.incidents.length - unplanned.length})`);
+  D.incidents.filter(i => i.planned).forEach(i => L.push(`- ${i.ticket} ${i.site_id} ${i.activity}: down ${fmtIso(i.start, false)}–${fmtIso(i.end, false)} ${z}, inside the window`));
+  const idle = D.maintenance.filter(w => !w.incident);
+  if (idle.length) L.push(`- No outage seen for ${idle.map(w => `${w.ticket} (${w.site_id})`).join(', ')}: confirm whether the work happened.`);
+  const decom = D.cells.filter(c => c.decommissioned_at);
+  L.push('', '## Also noted');
+  L.push(`- ${decom.length} cells decommissioned during the period (silence after that is expected): ${decom.map(c => c.id).join(', ')}`);
+  L.push(`- Feed quality: ${Q.duplicate_rows_dropped.toLocaleString('en-US')} duplicate rows dropped, ${Q.missing_readings.toLocaleString('en-US')} readings never arrived, ${Q.counter_restarts} counter restarts, ${Q.prb_empty.toLocaleString('en-US')} empty PRB values.`);
+  L.push('- CHARLIE cells report PRB as a 0–1 ratio (not BRAVO, as the data dictionary says); normalised to %.');
+  return L.join('\n');
+}
+function renderNote() { document.getElementById('note').textContent = noteText(); }
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const csvCell = v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+const toCsv = (cols, rows) => [cols.join(','), ...rows.map(r => cols.map(c => csvCell(r[c])).join(','))].join('\n');
+
+// ------------------------------------------------------------ live replay
+let es = null;
+function liveStats(st) {
+  document.getElementById('liveStats').innerHTML = [
+    ['FEED CLOCK', st.clock || '—'], ['ROWS READ', (st.rows || 0).toLocaleString('en-US')],
+    ['ROWS / S (PACED)', st.rps ? st.rps.toLocaleString('en-US') : '—'], ['CELL INCIDENTS', st.inc || 0],
+    ['…OF WHICH IN A WINDOW', st.planned || 0], ['SLEEPING FOUND', st.sleep || 0],
+  ].map(([k, v]) => `<div class="tile"><div class="k">${k}</div><div class="v" style="font-size:20px">${v}</div></div>`).join('');
+}
+function liveSetup() {
+  liveStats({});
+  const btn = document.getElementById('liveBtn');
+  if (location.protocol === 'file:') {
+    btn.disabled = true;
+    document.getElementById('liveTicker').innerHTML = '<div style="padding:10px">Live replay needs the server: run <code>python serve.py</code> and open http://localhost:8000.</div>';
+    return;
+  }
+  fetch('health').then(r => r.ok ? r.json() : Promise.reject()).catch(() => {
+    btn.disabled = true;
+    document.getElementById('liveTicker').innerHTML = '<div style="padding:10px">This copy is served as static files, so live replay is off. Run <code>python serve.py</code> to enable it.</div>';
+  });
+  btn.onclick = () => es ? stopLive('Stopped.') : startLive();
+}
+function stopLive(msg) {
+  if (es) { es.close(); es = null; }
+  document.getElementById('liveBtn').textContent = 'Start replay';
+  if (msg) tick('', msg);
+}
+function tick(t, html) {
+  const tk = document.getElementById('liveTicker');
+  if (tk.dataset.fresh !== '1') { tk.innerHTML = ''; tk.dataset.fresh = '1'; }
+  const d = document.createElement('div'); d.innerHTML = (t ? `<span class="t">${t}</span>` : '') + html;
+  tk.prepend(d);
+}
+function startLive() {
+  const st = {}, sp = document.getElementById('liveSpeed').value, wk = document.getElementById('liveWorkers').value;
+  document.getElementById('liveTicker').dataset.fresh = '0';
+  document.getElementById('liveBar').style.width = '0';
+  liveStats(st);
+  es = new EventSource(`api/live?speed=${sp}&workers=${wk}`);
+  document.getElementById('liveBtn').textContent = 'Stop';
+  tick('', `Replay started with ${wk} worker${wk > 1 ? 's' : ''}…`);
+  es.addEventListener('progress', e => {
+    const p = JSON.parse(e.data);
+    st.clock = fmtIso(p.feed_time) + ' ' + TZ; st.rows = p.rows; st.rps = p.rows_per_second;
+    if (p.total) document.getElementById('liveBar').style.width = (p.rows / p.total * 100).toFixed(1) + '%';
+    liveStats(st);
+  });
+  es.addEventListener('incident', e => {
+    const x = JSON.parse(e.data); st.inc = (st.inc || 0) + 1; if (x.window) st.planned = (st.planned || 0) + 1;
+    liveStats(st);
+    tick(fmtIso(x.start), `<span style="color:${x.window ? C.planned : C.down}">■</span> <b>${x.cell_id}</b> down ${x.minutes} min until ${fmtIso(x.end, false)} ` +
+      (x.window ? `<span style="color:${C.text2}">inside ${x.window}</span>` : `<span style="color:${C.down}">unplanned</span>`));
+  });
+  es.addEventListener('sleep', e => {
+    const x = JSON.parse(e.data); st.sleep = (st.sleep || 0) + 1; liveStats(st);
+    tick(fmtIso(x.start), `<span style="color:${C.sleep}">■</span> <b>${x.cell_id}</b> SLEEPING ${fmtIso(x.start, false)}–${fmtIso(x.end, false)}: available, 0 users, 0 bytes; ~${n2(x.expected_gb)} GB missing vs yesterday`);
+  });
+  es.addEventListener('done', e => {
+    const r = JSON.parse(e.data), A = r.answers;
+    document.getElementById('liveBar').style.width = '100%';
+    const same = k => JSON.stringify(A[k]) === JSON.stringify(D.answers[k]);
+    tick('', `<b>Done</b> in ${r.quality.stream_seconds}s. ` + Object.keys(A).map(k => `${k.split('_')[0]} <span class="${same(k) ? 'ok' : 'bad'}">${same(k) ? '✓' : '✗'}</span>`).join(' · ') + ' (matches the batch run above)');
+    stopLive();
+  });
+  es.addEventListener('error', e => {
+    if (e.data) { tick('', `<span class="bad">${esc(JSON.parse(e.data).error)}</span>`); stopLive(); return; }
+    if (es && es.readyState !== EventSource.OPEN) { fetch('health').then(r => r.json()).then(h => stopLive(h.live_busy ? 'Someone else is running a replay; try again in a minute.' : 'Connection closed.')).catch(() => stopLive('Server unreachable.')); }
+  });
 }
 
 // ------------------------------------------------------------ wiring
@@ -511,8 +676,24 @@ document.getElementById('maintF').onchange = e => { showMaint = e.target.checked
 seg('modeSeg', 'm', m => { mode = m; renderMap(); });
 seg('incSeg', 'f', f => { incFilter = f; renderInc(); });
 seg('tzSeg', 'tz', t => { TZ = t; renderAll(); });
-function renderAll() { renderSpan(); renderTiles(); renderNet(); renderInc(); renderMap(); renderSleep(); renderMaint(); renderDQ(); }
-renderAll(); mapEvents();
+function renderAll() { renderSpan(); renderTiles(); renderNet(); renderInc(); renderMap(); renderSleep(); renderMaint(); renderDQ(); renderBench(); renderNote(); }
+renderAll(); mapEvents(); liveSetup();
+document.getElementById('noteCopy').onclick = e => navigator.clipboard.writeText(noteText()).then(() => { e.target.textContent = 'Copied'; setTimeout(() => e.target.textContent = 'Copy', 1500); });
+document.getElementById('noteDl').onclick = () => download('handover-note.md', noteText(), 'text/markdown');
+document.getElementById('incCsv').onclick = () => download('incidents.csv', toCsv(['id', 'site_id', 'cluster', 'vendor', 'start', 'end', 'minutes', 'cells', 'planned', 'ticket', 'activity'],
+  D.incidents.map(i => ({ ...i, cells: i.cells.join(' ') }))), 'text/csv');
+document.getElementById('sleepCsv').onclick = () => download('sleeping-cells.csv', toCsv(['cell_id', 'site_id', 'cluster', 'vendor', 'band', 'start', 'end', 'readings', 'minutes', 'expected_gb', 'yesterday_busy_fraction'], D.sleeping), 'text/csv');
+document.getElementById('cellList').innerHTML = [...new Set(D.cells.flatMap(c => [c.id, c.site]))].map(v => `<option value="${v}">`).join('');
+document.getElementById('find').addEventListener('change', e => {
+  const v = e.target.value.trim().toUpperCase(); if (!v) return;
+  const c = D.cells.find(c => c.id === v) || D.cells.find(c => c.site === v) || D.cells.find(c => c.id.includes(v));
+  if (!c) { e.target.style.borderColor = C.down; return; }
+  e.target.style.borderColor = '';
+  pinned = c.id; vendorF = clusterF = ''; document.getElementById('vendorF').value = ''; document.getElementById('clusterF').value = '';
+  renderMap();
+  const r = rowsOrder.findIndex(x => x.id === c.id), wrap = document.getElementById('mapWrap');
+  wrap.scrollTop = Math.max(0, r * RH - 120);
+});
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(renderNet, 150); });
 })();
 </script>

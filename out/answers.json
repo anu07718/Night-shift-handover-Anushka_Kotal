@@ -27,8 +27,8 @@
     "decommissioned_cells": 7,
     "malformed_rows": 0,
     "workers": 4,
-    "seconds": 0.64,
-    "stream_seconds": 0.464,
-    "rows_per_second": 599145
+    "seconds": 0.65,
+    "stream_seconds": 0.474,
+    "rows_per_second": 586186
   }
 }
