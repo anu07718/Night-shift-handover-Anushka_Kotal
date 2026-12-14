@@ -175,7 +175,10 @@ The five are far apart from everything else. Even with the thresholds loosened t
 | **Sleeping-cell evidence**: a chart of today against yesterday with the silent stretch marked, the GB that went missing, and proof that availability was 300 s while users and bytes were 0. | **Cell map**: 480 cells × 576 intervals with status and traffic views, maintenance windows outlined, sorting (including least available first), vendor and cluster filters, and search. |
 | **Traffic and cells down**: network GB per 5 minutes, and how many cells were down at each moment. | **Live replay**: streams the real pipeline from the server with Server-Sent Events. A feed clock and progress bar advance, and incidents and sleepers appear the moment the workers confirm them. |
 | **Rule lab**: change a rule (R2–R7), and the server re-runs the pipeline and shows exactly which answers move. | **Scorecard**: availability, down time, unplanned outages, traffic, drop-call rate and PRB per vendor and per cluster, with the weakest values flagged. |
-| **Handover note**: Markdown with checkboxes, sleepers first and outages from biggest to smallest. Copy, download or print it. | **UTC ↔ IST** switch everywhere, keyboard shortcuts (`/` `U` `R` `1–9` `Esc` `?`), and a phone-friendly layout. |
+| **Handover note**: Markdown with checkboxes, sleepers first and outages from biggest to smallest. Copy, download or print it. | **Light and dark themes**: the dark "night desk" and a light "day desk" for the morning shift. It follows your system setting, switches with the sun/moon button or `T`, and remembers your choice. |
+| **UTC ↔ IST** switch everywhere. | Keyboard shortcuts (`/` `U` `T` `R` `1–9` `Esc` `?`) and a phone-friendly layout. |
+
+<img src="docs/img/overview-light.png" alt="Light theme (day desk)">
 
 <img src="docs/img/timeline.png" alt="The night at a glance">
 

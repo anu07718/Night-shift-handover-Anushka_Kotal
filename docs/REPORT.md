@@ -209,10 +209,13 @@ The console opens in any browser with **no login screen**. It is designed as a c
 
 Other comforts:
 
+- **Light and dark themes.** The dark "night desk" is easy on the eyes at night, and the light "day desk" is easier to read in a bright morning office. The page follows the computer's own setting, switches with the sun/moon button or the `T` key, and remembers the choice. Alarm colours (red, amber, orange) stay exactly the same in both themes, so their meaning never changes.
 - A **UTC ↔ India time** switch.
-- **Keyboard shortcuts**: `/` search, `U` time zone, `R` replay, `1`–`9` jump to a section, `?` help.
+- **Keyboard shortcuts**: `/` search, `U` time zone, `T` theme, `R` replay, `1`–`9` jump to a section, `?` help.
 - The page **works on a phone**.
 - It **still works if opened straight from the file** without a server; only live replay and the rule lab need the server.
+
+![The same console in the light theme](img/overview-light.png)
 
 ![The night at a glance](img/timeline.png)
 
