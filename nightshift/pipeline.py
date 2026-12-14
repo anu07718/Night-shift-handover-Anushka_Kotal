@@ -287,6 +287,11 @@ def run(kpi, cells_path, maint_path, cfg, out_dir, console_dir, rate=0.0, quiet=
             band=int(meta["band_mhz"]), status=meta["status"],
             decommissioned_at=meta["decommissioned_at"] or None, restarts=c["restarts"],
             gb=round(sum(c["vol"].values()) / gb, 3),
+            avail_pct=round(100 * c["avail_sum"] / (300 * c["n"]), 3) if c["n"] else None,
+            down_minutes=c["down_n"] * cfg["interval_minutes"],
+            drop_rate_pct=round(100 * c["drops"] / c["attempts"], 3) if c["attempts"] else None,
+            mean_prb=round(c["prb_sum"] / c["prb_n"], 2) if c["prb_n"] else None,
+            readings=c["n"],
             grid="".join(g), traffic="".join(t)))
 
     # ---- sleeping cells with evidence
@@ -320,6 +325,36 @@ def run(kpi, cells_path, maint_path, cfg, out_dir, console_dir, rate=0.0, quiet=
             ))
     sleeping.sort(key=lambda s: (s["start"], s["cell_id"]))
 
+    # ---- scorecard by vendor and by cluster
+    raw = {c["cell_id"]: c for c in cell_out}
+    sleepers = {s["cell_id"] for s in sleeping}
+
+    def score(key):
+        groups = {}
+        for cid, meta in cells.items():
+            groups.setdefault(meta[key], []).append(cid)
+        rows_ = []
+        for name, ids in sorted(groups.items()):
+            cs = [raw[i] for i in ids if i in raw]
+            n_ = sum(x["n"] for x in cs)
+            att = sum(x["attempts"] for x in cs)
+            pn = sum(x["prb_n"] for x in cs)
+            rows_.append(dict(
+                name=name, cells=len(ids),
+                availability_pct=round(100 * sum(x["avail_sum"] for x in cs) / (300 * n_), 3) if n_ else None,
+                down_minutes=sum(x["down_n"] for x in cs) * cfg["interval_minutes"],
+                unplanned_incidents=sum(1 for i in incidents if not i["planned"] and cells[i["cells"][0]][key] == name),
+                traffic_gb=round(sum(sum(x["vol"].values()) for x in cs) / gb, 2),
+                drop_rate_pct=round(100 * sum(x["drops"] for x in cs) / att, 3) if att else None,
+                mean_prb=round(sum(x["prb_sum"] for x in cs) / pn, 2) if pn else None,
+                sleeping=sum(1 for i in ids if i in sleepers),
+                decommissioned=sum(1 for i in ids if cells[i]["status"] == "decommissioned"),
+            ))
+        return rows_
+
+    scorecard = dict(vendor=score("vendor"), cluster=score("cluster"))
+    down_series = [sum(1 for c in cell_out if c["grid"].get(iv) == "D") for iv in range(iv0, iv1 + 1)]
+
     answers = dict(
         A1_clean_readings=stats["clean"],
         A2_total_traffic_gb=round(stats["bytes"] / gb, 2),
@@ -344,6 +379,7 @@ def run(kpi, cells_path, maint_path, cfg, out_dir, console_dir, rate=0.0, quiet=
                   traffic_level_cap_gb=round(cap / gb, 4)),
         answers=answers, quality=quality,
         network_gb=[round(net.get(iv, 0) / gb, 4) for iv in range(iv0, iv1 + 1)],
+        cells_down=down_series, scorecard=scorecard,
         incidents=incidents, sleeping=sleeping,
         maintenance=[dict(ticket=w["ticket"], site_id=w["site_id"], activity=w["activity"],
                           start_ist=w["start_ist"], end_ist=w["end_ist"],

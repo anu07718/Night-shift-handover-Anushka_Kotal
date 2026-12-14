@@ -20,6 +20,7 @@ class CellState:
         "cell_id", "site_id", "scale", "pending", "last_iv", "last_ctr",
         "down_start", "down_last", "down_len", "incidents",
         "grid", "vol", "rrc", "prb", "sleep_run", "sleeps", "restarts",
+        "n", "avail_sum", "down_n", "drops", "attempts", "prb_sum", "prb_n",
     )
 
     def __init__(self, cell_id, site_id, scale):
@@ -40,6 +41,8 @@ class CellState:
         self.sleep_run = None
         self.sleeps = []
         self.restarts = 0
+        self.n = self.avail_sum = self.down_n = self.drops = self.attempts = self.prb_n = 0
+        self.prb_sum = 0.0
 
 
 class Worker:
@@ -120,8 +123,12 @@ class Worker:
     # ------------------------------------------------------------- per reading
     def _process(self, c, r):
         cfg, st = self.cfg, self.stats
-        _, iv, _, ctr, prb, rrc, _drops, _att, avail = r
+        _, iv, _, ctr, prb, rrc, drops, att, avail = r
         st["clean"] += 1
+        c.n += 1
+        c.avail_sum += avail
+        c.drops += drops
+        c.attempts += att
 
         # R3 traffic from a running counter
         if c.last_ctr is None:
@@ -146,10 +153,14 @@ class Worker:
             p = prb * c.scale
             st["prb_sum"] += p
             st["prb_n"] += 1
+            c.prb_sum += p
+            c.prb_n += 1
             c.prb[iv] = p
 
         # R4 / R5 down runs
         down = avail <= cfg["down_avail_sec"]
+        if down:
+            c.down_n += 1
         contiguous = prev_iv is not None and iv == prev_iv + 1
         if down:
             if c.down_len and (contiguous or not cfg["missing_row_breaks_down_run"]):
@@ -225,6 +236,8 @@ class Worker:
                         c.grid[iv] = SLEEP
             out.append(dict(
                 cell_id=c.cell_id, site_id=c.site_id, restarts=c.restarts,
+                n=c.n, avail_sum=c.avail_sum, down_n=c.down_n, drops=c.drops, attempts=c.attempts,
+                prb_sum=c.prb_sum, prb_n=c.prb_n,
                 incidents=c.incidents, sleeps=c.sleeps,
                 grid=c.grid, vol=c.vol, rrc=c.rrc, prb=c.prb,
             ))

@@ -7,6 +7,14 @@ Routes
     /                    the console (console/index.html + data.js)
     /health              liveness check
     /api/answers         out/answers.json
+    /api/incidents       site incidents (JSON)        ?planned=true|false
+    /api/sleeping        sleeping-cell suspects with evidence
+    /api/scorecard       availability / drops / traffic by vendor and cluster
+    /api/cells/<id>      one cell: stats, incidents, 48 h status string
+    /api/whatif?key=value&...
+                         rule lab: re-runs the pipeline with config overrides
+                         (e.g. incident_min_intervals=3) and returns the new
+                         answers next to the baseline, for the change request.
     /api/live?speed=&workers=
                          Server-Sent Events: runs the real streaming pipeline
                          against data/kpi_5min.csv, paced to `speed` feed
@@ -36,6 +44,35 @@ CFG = load_config(os.path.join(ROOT, "config.json"))
 STEP = CFG["interval_minutes"] * 60
 MAINT = load_maintenance(os.path.join(DATA, "maintenance.csv"), CFG["maintenance_tz_offset_minutes"])
 LOCK = threading.Lock()
+WHATIF_KEYS = {k: type(v) for k, v in CFG.items()
+               if k not in ("workers", "batch_size", "prb_scale_by_vendor", "interval_minutes") and isinstance(v, (int, float, bool))}
+WHATIF_CACHE = {}
+_RESULTS = dict(mtime=None, data=None)
+
+
+def results():
+    """out/results.json, reloaded if the pipeline has been re-run."""
+    path = os.path.join(ROOT, "out", "results.json")
+    m = os.path.getmtime(path)
+    if _RESULTS["mtime"] != m:
+        with open(path) as f:
+            _RESULTS.update(mtime=m, data=json.load(f))
+    return _RESULTS["data"]
+
+
+def parse_override(key, raw):
+    t = WHATIF_KEYS[key]
+    if t is bool:
+        if raw.lower() not in ("true", "false", "1", "0"):
+            raise ValueError(f"{key} must be true or false")
+        return raw.lower() in ("true", "1")
+    try:
+        v = t(float(raw)) if t is int else float(raw)
+    except ValueError:
+        raise ValueError(f"{key} must be a number")
+    if v < 0:
+        raise ValueError(f"{key} must not be negative")
+    return v
 
 
 def iso(iv):
@@ -80,7 +117,54 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(200, json.load(f))
         if u.path == "/api/live":
             return self.live(parse_qs(u.query))
+        if u.path == "/api/whatif":
+            return self.whatif(parse_qs(u.query))
+        if u.path == "/api/incidents":
+            inc = results()["incidents"]
+            pl = parse_qs(u.query).get("planned", [None])[0]
+            if pl is not None:
+                inc = [i for i in inc if i["planned"] == (pl.lower() == "true")]
+            return self._json(200, inc)
+        if u.path == "/api/sleeping":
+            return self._json(200, results()["sleeping"])
+        if u.path == "/api/scorecard":
+            return self._json(200, results()["scorecard"])
+        if u.path.startswith("/api/cells/"):
+            cid = u.path.rsplit("/", 1)[1].upper()
+            r = results()
+            cell = next((c for c in r["cells"] if c["id"] == cid), None)
+            if cell is None:
+                return self._json(404, dict(error=f"no cell {cid}"))
+            return self._json(200, dict(cell, start=r["meta"]["start"], interval_minutes=r["meta"]["interval_minutes"],
+                                        incidents=[i for i in r["incidents"] if cid in i["cells"]],
+                                        sleeping=[x for x in r["sleeping"] if x["cell_id"] == cid]))
         return super().do_GET()
+
+    # ------------------------------------------------------------ rule lab
+    def whatif(self, q):
+        over = {}
+        try:
+            for k, v in q.items():
+                if k not in WHATIF_KEYS:
+                    return self._json(400, dict(error=f"unknown or locked key {k!r}", keys=sorted(WHATIF_KEYS)))
+                over[k] = parse_override(k, v[0])
+        except ValueError as ex:
+            return self._json(400, dict(error=str(ex)))
+        key = json.dumps(over, sort_keys=True)
+        if key not in WHATIF_CACHE:
+            if not LOCK.acquire(timeout=60):
+                return self._json(429, dict(error="The server is busy with another run. Try again shortly."))
+            try:
+                cfg = dict(CFG, **over)
+                with tempfile.TemporaryDirectory() as tmp:
+                    r = run(os.path.join(DATA, "kpi_5min.csv"), os.path.join(DATA, "cells.csv"),
+                            os.path.join(DATA, "maintenance.csv"), cfg, tmp, None, quiet=True)
+                WHATIF_CACHE[key] = dict(answers=r["answers"], seconds=r["quality"]["seconds"],
+                                         incidents=len(r["incidents"]),
+                                         planned=r["quality"]["planned_incidents"])
+            finally:
+                LOCK.release()
+        return self._json(200, dict(overrides=over, baseline=results()["answers"], **WHATIF_CACHE[key]))
 
     # ------------------------------------------------------------ live replay
     def live(self, q):
