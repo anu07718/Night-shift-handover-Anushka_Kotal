@@ -32,17 +32,19 @@ The finished product is called **Night Desk**. It is live at https://night-shift
 | A3 | Unplanned incidents | **14** | Site outages that were *not* covered by approved maintenance. |
 | A4 | Mean PRB | **42.15 %** | On average, cells were using 42% of their radio capacity. |
 | A5 | Sleeping cells | **MH1235-1, MH2313-3, MH6292-2, MH7754-2, MH8722-2** | Cells that claimed to be working but served nobody for hours. |
-| A6, A7 | After the change request | *locked* | The program is ready: one setting change gives the new answers. |
+| A6 | Traffic after change | **66,151.30 GB** | Total traffic after applying 108 late reports and requiring 3 down slots per incident. |
+| A7 | Unplanned incidents after change | **10** | Unplanned outages after the change request: 5 two-slot blips dropped, 1 new outage added from the late reports. |
 
 ---
 
-## 3. The data: three files
+## 3. The data: three main files, plus the late batch
 
 | File | What is in it | Size |
 |---|---|---|
 | `kpi_5min.csv` | The 5-minute reports: one line per cell per 5 minutes | 278,059 lines |
 | `cells.csv` | The list of cells: site, cluster (area), vendor (maker), band, and whether it was switched off for good | 480 cells |
 | `maintenance.csv` | Approved maintenance windows: which site, from when to when, in India time | 10 windows |
+| `kpi_late.csv` | Follow-up batch from an offline collector (part of the change request), all more than 2 hours late | 108 lines |
 
 Each report line includes:
 
@@ -122,7 +124,7 @@ Think of a **post office**:
 
 - **The reader** is the person at the door. They open the file and read **one line at a time**, never the whole file at once, just as a live feed would arrive. They glance only at the time and the cell name, and pass the line on unopened.
 - **The workers** are four sorting clerks working **at the same time**. Each cell always goes to the same clerk, chosen by a fixed formula on the cell name, so one clerk knows everything about "their" cells. The clerks do the real work: reading each line properly, removing duplicates, calculating traffic, spotting outages and sleeping cells.
-- **The coordinator** is the manager at the end. It collects every clerk's findings, merges cell outages into site incidents, checks them against maintenance windows, and writes the answers and the data for the console.
+- **The coordinator** is the manager at the end. It collects every clerk's findings, merges cell outages into site incidents, checks them against maintenance windows, and writes the answers and the data for the console. Each worker also saves a **checkpoint** in `out/state/` (its cells' clean readings with a quick-jump index, plus every down run of any length) so late changes can be applied without re-reading the main feed.
 
 ### 6.2 Handling late and duplicate reports (R1 + R2)
 
@@ -203,15 +205,16 @@ The console opens in any browser with **no login screen**. It is designed as a c
 | **Traffic charts** | Total network traffic every 5 minutes, and how many cells were down at each moment. |
 | **Live replay** | Replays the night through the real pipeline on the server. A clock runs, and incidents and sleeping cells pop up the moment the program confirms them. |
 | **Rule lab** | Change a rule (for example "3 down slots make an incident") and see straight away which answers change. |
+| **Change request** | Shows A6 and A7, the late-batch summary, and which incidents were added or dropped with the reason. An **Original / After change** switch flips the whole console between both views. |
 | **Scorecard** | Compares vendors and areas: who had the most outage time, drops and load. |
-| **Handover note** | **The note the night shift never left**, written automatically: sleeping cells first, then outages from worst to least. Copy, download or print it. |
+| **Handover note** | **The note the night shift never left**, written automatically: sleeping cells first, then outages from worst to least (plus a change-request note). Copy, download or print it. |
 | **Data quality** | How many duplicates, late lines, restarts and empty values were handled. |
 
 Other comforts:
 
 - **Light and dark themes.** The dark "night desk" is easy on the eyes at night, and the light "day desk" is easier to read in a bright morning office. The page follows the computer's own setting, switches with the sun/moon button or the `T` key, and remembers the choice. Alarm colours (red, amber, orange) stay exactly the same in both themes, so their meaning never changes.
 - A **UTC ↔ India time** switch.
-- **Keyboard shortcuts**: `/` search, `U` time zone, `T` theme, `R` replay, `1`–`9` jump to a section, `?` help.
+- **Keyboard shortcuts**: `/` search, `U` time zone, `T` theme, `C` original/after change, `R` replay, `1`–`9` jump to a section, `Esc` close, `?` help.
 - The page **works on a phone**.
 - It **still works if opened straight from the file** without a server; only live replay and the rule lab need the server.
 
@@ -229,9 +232,9 @@ Other comforts:
 
 1. **It solves the actual problem in the story.** The night shift forgot the handover note, so Night Desk **writes the note**.
 2. **It is genuinely live.** The same streaming code can be watched running in the browser.
-3. **The change request is a dial, not a rewrite.** Every rule is a setting in `config.json`. The change can be applied from the command line (`--set`), from the rule lab, or through the web API, in seconds.
+3. **The change request runs from a checkpoint in ~0.1 seconds.** `nightshift/change.py` reads only `kpi_late.csv`, re-processes only the 36 touched cells out of 480, and re-reads **0** rows from the main feed. Every rule is also a setting in `config.json`, adjustable from `--set`, the rule lab, or `/api/whatif`.
 4. **Evidence, not claims.** Every sleeping cell and outage comes with a chart showing *why*.
-5. **Checked three independent ways.** The streaming pipeline, a completely separate calculation in pandas, and the live replay all give the same answers, and so do runs with 1, 2, 3, 4 or 8 workers.
+5. **Checked four independent ways.** The streaming pipeline, a completely separate calculation in pandas, the live replay, and a full merged-feed re-run for the change request (`tools/verify_change.py`) all give the exact same answers — for 1, 2, 3, 4 or 8 workers.
 6. **No dependencies.** The pipeline and server use only Python's built-in library, and the console is a single HTML file. There is nothing to install and nothing to break.
 7. **Measured, honest engineering.** Real speed numbers, a documented bottleneck that was found and fixed, and a clear list of what was cut.
 
@@ -241,9 +244,10 @@ Other comforts:
 
 | Check | What it proves | Result |
 |---|---|---|
-| Rule tests (`python -m unittest -v`) | Each rule R1–R7 behaves correctly on tiny hand-made examples | 5/5 pass |
-| Pandas cross-check (`tools/crosscheck.py`) | A completely different method gives the same A1–A4 | Identical |
-| Runs with 1, 2, 3, 4 and 8 workers | Splitting the work does not change the answers | Identical |
+| Rule tests (`python -m unittest -v`) | Each rule R1–R7 and the incremental change request behave correctly on tiny hand-made examples | 6/6 pass |
+| Pandas cross-check (`tools/crosscheck.py`) | A completely different method gives the same A1–A4 (and an independent pandas run matches A6–A7) | Identical |
+| Change verification (`tools/verify_change.py`) | Incremental change from the checkpoint equals a full re-run over a merged feed (answers, incidents, cells, scorecard) | Identical |
+| Runs with 1, 2, 3, 4 and 8 workers | Splitting the work does not change the answers (nor the checkpointed change result) | Identical |
 | Live replay, locally and on Render | The live streaming mode gives the same answers | Identical |
 | Threshold sweep for sleeping cells | The five suspects are clearly separated from everything else | Gap of 16 vs 36+ slots |
 | Browser tests (Playwright) | The console loads with no errors and every button works | Pass |
@@ -254,7 +258,7 @@ Other comforts:
 
 The project runs on **Render** (free plan) at https://night-shift-handover.onrender.com.
 
-- When code is pushed to the `main` branch, Render automatically rebuilds the site. The build runs the pipeline, and then `serve.py` serves the console.
+- When code is pushed to the `main` branch, Render automatically rebuilds the site. The build runs the main pipeline and then applies the change request from its checkpoint (`python -m nightshift.pipeline && python -m nightshift.change`), and then `serve.py` serves the console.
 - `render.yaml` in the repository holds this setup.
 - `/health` lets Render check that the site is alive.
 - On the free plan the site sleeps when unused, so the first visit can take about a minute.
@@ -263,20 +267,48 @@ The project runs on **Render** (free plan) at https://night-shift-handover.onren
 
 ## 13. The change request (A6 and A7)
 
-The change request was still locked at the time of writing. Because every rule is a setting, applying it is one command. For example, if it says "an incident needs 3 down slots in a row":
+The change request had two parts, saved in `change_request.json`:
+
+1. **Late rows:** an offline collector finally sent what it held in `data/kpi_late.csv` (**108 rows**, all more than 2 hours late). Some fill missing gaps and some replace earlier readings; rule R1 (higher `ingest_seq` wins) still applies.
+2. **Stricter incident rule:** an incident now needs **3 down slots in a row** instead of 2.
+
+It also asked not to re-read the whole 278,059-line feed.
 
 ```
-python -m nightshift.pipeline --set incident_min_intervals=3
+python -m nightshift.change
 ```
 
-With that change, unplanned incidents drop from 14 to 9. If it says "use 1 GB = 1,073,741,824 bytes", total traffic becomes 61,607.38 GB. The rule lab in the console shows these what-ifs live.
+| | Before | After |
+|---|---|---|
+| Total traffic | 66,150.42 GB (A2) | **66,151.30 GB (A6)** |
+| Unplanned incidents | 14 (A3) | **10 (A7)** |
+| Clean readings | 272,605 | 272,683 |
+| Mean PRB | 42.15 % | 42.14 % |
+| Sleeping cells | 5 | the same 5 |
+
+**What changed and why:**
+
+- **What was in the late batch:** every row in `kpi_late.csv` has a higher `ingest_seq` than the original feed, so R1 keeps all 108. **78 rows** fill gaps (on `MH4189-1/2/3` on 7 Dec, 18:00–18:45 UTC, and `MH5190-1/2/3` on 8 Dec, 08:00–09:15 UTC), and **30 rows** replace the final 23:55 readings of 30 cells with higher byte counters (+0.89 GB total).
+- **Why A7 is 10:** the 3-slot rule drops 5 brief two-slot outages (`MH3168`, `MH3602`, `MH1057`, `MH8136`, `MH9928`), taking 14 down to 9. Then the newly filled `MH5190` rows reveal a 50-minute unplanned outage across all three cells (08:15–09:05 UTC), bringing 9 up to **10**.
+
+**How it avoids re-reading the feed:**
+
+- The normal run writes a **checkpoint** (`out/state/`): one file per worker with every cell's clean readings and an offset index, plus every down run of any length (even 1- or 2-slot runs).
+- `nightshift/change.py` reads **only** `kpi_late.csv` (0 rows re-read from `kpi_5min.csv`), jumps straight to the **36 touched cells** out of 480, merges their late rows using R1, and re-runs them through the exact same `Worker` code.
+- The 3-slot incident filter runs over the kept down runs of all 480 cells, so the other 444 cells need no re-processing at all.
+- It finishes in **~0.12 seconds** and writes `out/answers_after.json`, `out/results_after.json`, and `console/data_after.js`.
+
+![Change request section](img/change-request.png)
+
+Because every rule is also a setting in `config.json`, any other rule change can be tested the same way (`--set KEY=VALUE`), in the console's **Rule lab**, or via `GET /api/whatif`.
 
 ---
 
 ## 14. What I deliberately left out
 
 - **Sleeping cells on day 1**: there is no "yesterday" to compare with, and the brief plants them on day 2.
-- **A database**: everything is held in memory for one run. That is simple and fast for 48 hours of data.
+- **Crash recovery mid-stream / database**: everything runs in memory and the checkpoint is saved at the end of a run.
+- **Stacking change requests**: `nightshift/change.py` always runs from the original checkpoint and does not overwrite it, so multiple changes would be combined in one call rather than stacked.
 - **Live updates on the map**: the map shows the finished run, while the live replay shows the events as they stream.
 - **A login screen**: the brief said not to have one.
 
@@ -288,8 +320,11 @@ With that change, unplanned incidents drop from 14 to 9. If it says "use 1 GB = 
 
 - `nightshift/pipeline.py` holds the reader (`stream`), the coordinator (`run`, `site_incidents`) and the command line.
 - `nightshift/worker.py` holds the clerks (`Worker`, `CellState`), where R1–R7 and the sleeping-cell runs happen.
+- `nightshift/change.py` handles change requests from the `out/state/` checkpoint without re-reading the feed.
 - `serve.py` is the web server.
 - `console/index.html` is the page.
+
+**"How did you handle the change request without re-reading the whole feed?"** The normal run leaves a per-worker checkpoint in `out/state/` with a byte-offset index per cell and every down run of any length. `nightshift/change.py` streams only `kpi_late.csv`, seeks directly to the 36 touched cells, merges their late rows via R1, and filters all cells' kept down runs by the new 3-interval minimum — re-reading 0 feed rows in ~0.12 s.
 
 **"Change something live."** Most changes are one setting:
 
@@ -318,13 +353,16 @@ For a change in logic, the right places are:
 
 | File | In one line |
 |---|---|
-| `nightshift/pipeline.py` | Reads the feed, routes lines to workers, joins the results, writes the answers |
+| `nightshift/pipeline.py` | Reads the feed, routes lines to workers, joins the results, writes the answers and checkpoint |
 | `nightshift/worker.py` | Per-cell brain: duplicates, traffic, outages, PRB, sleeping cells |
-| `serve.py` | Web server: console, live replay, rule lab, data API |
-| `console/index.html` | The whole console in one file |
+| `nightshift/change.py` | Applies late rows and rule overrides from the checkpoint without re-reading the feed |
+| `change_request.json` | Defines the change request (`data/kpi_late.csv` and `incident_min_intervals = 3`) |
+| `serve.py` | Web server: console, live replay, rule lab, change summary, JSON API |
+| `console/index.html` | The whole console in one file (loads `data.js` and `data_after.js`) |
 | `config.json` | Every rule as a setting |
-| `tests/test_rules.py` | Tests for each rule |
+| `tests/test_rules.py` | Tests for each rule and the incremental change request |
 | `tools/crosscheck.py` | Independent check in pandas |
+| `tools/verify_change.py` | Proves the incremental change matches a full re-run over a merged feed |
 | `tools/bench.py` | Speed measurement |
 | `render.yaml` | Deployment settings |
 | `README.md` | Technical summary and how to run |
