@@ -7,6 +7,8 @@ for that interval (R2: a row is at most 2 hours late).  Only then is a reading
 (R4/R5), averaged for PRB (R7), and fed to the sleeping-cell detector.
 """
 
+from datetime import datetime
+
 INTERVALS_PER_DAY = 288
 
 # Grid codes, one char per cell per interval, used by the console map.
@@ -41,24 +43,50 @@ class CellState:
 
 
 class Worker:
-    def __init__(self, cells, cfg):
+    def __init__(self, cells, cfg, ix=None, events=None):
         self.cfg = cfg
+        self.ix = ix                # column positions in a raw CSV line
+        self.events = events        # optional queue for live events
+        self.step = cfg["interval_minutes"] * 60
+        self.ts_cache = {}
         self.cells = {}
         for cid, (site, vendor) in cells.items():
             scale = cfg["prb_scale_by_vendor"].get(vendor, 1)
             self.cells[cid] = CellState(cid, site, scale)
         self.lateness = cfg["max_lateness_minutes"] // cfg["interval_minutes"]
-        self.stats = dict(rows=0, duplicates=0, clean=0, too_late=0, unknown_cell=0,
+        self.stats = dict(rows=0, duplicates=0, clean=0, too_late=0, unknown_cell=0, malformed=0,
                           prb_sum=0.0, prb_n=0, prb_empty=0, bytes=0)
         self.net_bytes = {}        # interval -> bytes over all my cells
         self.watermark = None
 
     # ---------------------------------------------------------------- ingest
-    def ingest(self, rows, watermark):
-        """rows: (seq, iv, cell_id, dl, prb, rrc, drops, attempts, avail)"""
+    def parse(self, line):
+        """Raw CSV line -> (seq, iv, cell_id, dl, prb, rrc, drops, attempts, avail).
+        Parsing happens here, in the worker, so it runs in parallel."""
+        f = line.rstrip("\r\n").split(",")
+        ix = self.ix
+        ts = f[ix[1]]
+        iv = self.ts_cache.get(ts)
+        if iv is None:
+            iv = self.ts_cache[ts] = interval_of(ts, self.step)
+        prb = f[ix[4]]
+        return (int(f[ix[0]]), iv, f[ix[2]], int(f[ix[3]]),
+                float(prb) if prb != "" else None,
+                int(f[ix[5]]), int(f[ix[6]]), int(f[ix[7]]), int(f[ix[8]]))
+
+    def ingest(self, lines, watermark):
+        """lines: raw CSV lines (or already-parsed tuples)."""
         st = self.stats
-        for r in rows:
+        for line in lines:
             st["rows"] += 1
+            if isinstance(line, str):
+                try:
+                    r = self.parse(line)
+                except (ValueError, IndexError):
+                    st["malformed"] += 1
+                    continue
+            else:
+                r = line
             c = self.cells.get(r[2])
             if c is None:
                 st["unknown_cell"] += 1
@@ -166,6 +194,8 @@ class Worker:
     def _close_down(self, c):
         if c.down_len >= self.cfg["incident_min_intervals"]:
             c.incidents.append((c.down_start, c.down_last + 1, c.down_len))
+            if self.events is not None:
+                self.events.put(("incident", c.cell_id, c.site_id, c.down_start, c.down_last + 1, c.down_len))
         c.down_start, c.down_len = None, 0
 
     def _close_sleep(self, c):
@@ -179,6 +209,8 @@ class Worker:
         if (run["n"] >= cfg["sleep_min_intervals"] and run["known"] >= frac * run["n"]
                 and run["busy"] >= frac * run["known"]):
             c.sleeps.append(run)
+            if self.events is not None:
+                self.events.put(("sleep", c.cell_id, c.site_id, run["start"], run["end"] + 1, run["n"], run["expected"]))
 
     # ------------------------------------------------------------------ finish
     def finish(self):
@@ -199,9 +231,15 @@ class Worker:
         return dict(stats=self.stats, net_bytes=self.net_bytes, cells=out)
 
 
-def run_worker(cells, cfg, inq, outq):
+def interval_of(ts, step):
+    """'2026-12-07T00:05:00Z' -> integer interval number since the epoch."""
+    dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    return int(dt.timestamp()) // step
+
+
+def run_worker(cells, cfg, ix, inq, outq, events=None):
     """Process entry point: consume batches until a None sentinel."""
-    w = Worker(cells, cfg)
+    w = Worker(cells, cfg, ix, events)
     while True:
         msg = inq.get()
         if msg is None:

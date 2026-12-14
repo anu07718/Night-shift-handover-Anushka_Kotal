@@ -15,11 +15,12 @@ import json
 import math
 import multiprocessing as mp
 import os
+import threading
 import time
 import zlib
 from datetime import datetime, timedelta, timezone
 
-from .worker import INTERVALS_PER_DAY, run_worker
+from .worker import INTERVALS_PER_DAY, interval_of, run_worker
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -57,41 +58,73 @@ def iso(dt):
 
 
 # --------------------------------------------------------------------- feed
-def stream(kpi_path, cfg, queues, rate=0.0):
-    """Read the feed row by row; return counters."""
+COLUMNS = ("ingest_seq", "ts", "cell_id", "dl_bytes_total", "prb_util",
+           "rrc_conn", "drop_calls", "call_attempts", "avail_sec")
+
+
+def read_header(kpi_path):
+    with open(kpi_path, newline="") as f:
+        header = f.readline().rstrip("\r\n").split(",")
+    pos = {h: i for i, h in enumerate(header)}
+    return [pos[k] for k in COLUMNS]
+
+
+def stream(kpi_path, cfg, queues, ix, rate=0.0, speed=0.0, on_progress=None):
+    """Read the feed one line at a time and route it.
+
+    The reader only peeks at ts and cell_id (to keep the watermark and pick a
+    worker); the full parse happens in the workers, in parallel.
+    rate  = throttle to this many rows/second (0 = no limit)
+    speed = throttle to this many feed intervals per wall-clock second (live replay)
+    """
     n = len(queues)
     step = cfg["interval_minutes"] * 60
     bsize = cfg["batch_size"]
     bufs = [[] for _ in range(n)]
-    ts_cache = {}
-    route = {}
-    watermark = None
+    ts_cache, route = {}, {}
+    watermark = wm0 = None
     rows = 0
+    cut = max(ix[1], ix[2]) + 1
+    t0 = time.perf_counter()
+
+    def flush_all():
+        for w in range(n):
+            if bufs[w]:
+                queues[w].put((bufs[w], watermark))
+                bufs[w] = []
+
     with open(kpi_path, newline="") as f:
-        rd = csv.reader(f)
-        header = next(rd)
-        ix = {h: i for i, h in enumerate(header)}
-        I = [ix[k] for k in ("ingest_seq", "ts", "cell_id", "dl_bytes_total", "prb_util",
-                              "rrc_conn", "drop_calls", "call_attempts", "avail_sec")]
-        for raw in rd:
+        f.readline()                                   # header
+        for line in f:
+            if not line.strip():
+                continue
             rows += 1
-            ts = raw[I[1]]
+            p = line.split(",", cut)
+            ts = p[ix[1]]
             iv = ts_cache.get(ts)
             if iv is None:
-                dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
-                iv = ts_cache[ts] = int(dt.timestamp()) // step
-            prb = raw[I[4]]
-            row = (int(raw[I[0]]), iv, raw[I[2]], int(raw[I[3]]),
-                   float(prb) if prb != "" else None,
-                   int(raw[I[5]]), int(raw[I[6]]), int(raw[I[7]]), int(raw[I[8]]))
-            if watermark is None or iv > watermark:
+                try:
+                    iv = ts_cache[ts] = interval_of(ts, step)
+                except ValueError:
+                    iv = None
+            if iv is not None and (watermark is None or iv > watermark):
                 watermark = iv
-            cid = row[2]
+                if wm0 is None:
+                    wm0 = iv
+                if speed or on_progress:
+                    flush_all()
+                if on_progress and on_progress(rows, watermark, time.perf_counter() - t0) == "fast":
+                    speed = 0.0                        # client left: finish without pacing
+                if speed:
+                    lag = (watermark - wm0) / speed - (time.perf_counter() - t0)
+                    if lag > 0:
+                        time.sleep(lag)
+            cid = p[ix[2]]
             w = route.get(cid)
             if w is None:
                 w = route[cid] = worker_of(cid, n)
             b = bufs[w]
-            b.append(row)
+            b.append(line)
             if len(b) >= bsize:
                 queues[w].put((b, watermark))
                 bufs[w] = []
@@ -154,12 +187,16 @@ def site_incidents(cell_incidents, cells, maint, cfg, step):
 
 
 # ------------------------------------------------------------------- main
-def run(kpi, cells_path, maint_path, cfg, out_dir, console_dir, rate=0.0, quiet=False):
+def run(kpi, cells_path, maint_path, cfg, out_dir, console_dir, rate=0.0, quiet=False,
+        speed=0.0, on_progress=None, on_event=None):
+    """Run the whole pipeline.  on_progress(rows, watermark_iv, seconds) and
+    on_event(tuple) are optional hooks used by the live replay in serve.py."""
     t0 = time.time()
     step = cfg["interval_minutes"] * 60
     cells = load_cells(cells_path)
     maint = load_maintenance(maint_path, cfg["maintenance_tz_offset_minutes"])
     n = max(1, int(cfg["workers"]))
+    ix = read_header(kpi)
 
     parts = [dict() for _ in range(n)]
     for cid, c in cells.items():
@@ -167,16 +204,32 @@ def run(kpi, cells_path, maint_path, cfg, out_dir, console_dir, rate=0.0, quiet=
 
     ctx = mp.get_context("fork" if hasattr(os, "fork") else "spawn")
     outq = ctx.Queue()
+    events = ctx.Queue() if on_event else None
     inqs = [ctx.Queue(maxsize=64) for _ in range(n)]
-    procs = [ctx.Process(target=run_worker, args=(parts[i], cfg, inqs[i], outq), daemon=True)
+    procs = [ctx.Process(target=run_worker, args=(parts[i], cfg, ix, inqs[i], outq, events), daemon=True)
              for i in range(n)]
     for p in procs:
         p.start()
-    rows = stream(kpi, cfg, inqs, rate)
+    drain = None
+    if events is not None:
+        def _drain():
+            while True:
+                e = events.get()
+                if e is None:
+                    return
+                on_event(e)
+        drain = threading.Thread(target=_drain, daemon=True)
+        drain.start()
+
+    t_feed = time.perf_counter()
+    rows = stream(kpi, cfg, inqs, ix, rate, speed, on_progress)
     results = [outq.get() for _ in range(n)]
     for p in procs:
         p.join()
-    t_stream = time.time() - t0
+    t_stream = time.perf_counter() - t_feed
+    if events is not None:
+        events.put(None)
+        drain.join()
 
     # ---- combine worker results
     stats = {}
@@ -281,7 +334,9 @@ def run(kpi, cells_path, maint_path, cfg, out_dir, console_dir, rate=0.0, quiet=
         missing_readings=missing, cell_incidents=len(cell_incidents),
         site_incidents=len(incidents), planned_incidents=len(incidents) - len(unplanned),
         decommissioned_cells=sum(1 for c in cells.values() if c["status"] == "decommissioned"),
-        workers=n, seconds=round(time.time() - t0, 2), stream_seconds=round(t_stream, 2),
+        malformed_rows=stats["malformed"],
+        workers=n, seconds=round(time.time() - t0, 2), stream_seconds=round(t_stream, 3),
+        rows_per_second=round(rows / t_stream) if t_stream else None,
     )
     result = dict(
         meta=dict(generated=iso(datetime.now(timezone.utc)), start=iso(datetime.fromtimestamp(iv0 * step, timezone.utc)),
@@ -298,6 +353,10 @@ def run(kpi, cells_path, maint_path, cfg, out_dir, console_dir, rate=0.0, quiet=
         cells=console_cells,
     )
 
+    bench_path = os.path.join(ROOT, "out", "bench.json")
+    if os.path.exists(bench_path):
+        with open(bench_path) as f:
+            result["bench"] = json.load(f)
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "answers.json"), "w") as f:
         json.dump(dict(answers=answers, quality=quality), f, indent=2)
@@ -323,12 +382,23 @@ def main():
     ap.add_argument("--console", default=os.path.join(ROOT, "console"),
                     help="directory to write data.js for the console ('' to skip)")
     ap.add_argument("--workers", type=int, help="override config workers")
+    ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
+                    help="override a config value for this run, e.g. --set bytes_per_gb=1073741824 "
+                         "(value parsed as JSON; repeatable)")
     ap.add_argument("--rate", type=float, default=0.0,
                     help="replay as a live feed at this many rows/second (0 = as fast as possible)")
     a = ap.parse_args()
     cfg = load_config(a.config)
     if a.workers:
         cfg["workers"] = a.workers
+    for kv in a.set:
+        k, _, v = kv.partition("=")
+        if k not in cfg:
+            ap.error(f"unknown config key {k!r}; known: {', '.join(cfg)}")
+        try:
+            cfg[k] = json.loads(v)
+        except json.JSONDecodeError:
+            cfg[k] = v
     run(a.kpi, a.cells, a.maintenance, cfg, a.out, a.console, a.rate)
 
 

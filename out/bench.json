@@ -1,0 +1,32 @@
+{
+  "rows": 278059,
+  "cpus": 4,
+  "python": "3.13.18",
+  "machine": "x86_64",
+  "results": [
+    {
+      "workers": 1,
+      "median_rows_per_second": 250232,
+      "best": 252487,
+      "worst": 248050,
+      "runs": 5,
+      "speedup": 1.0
+    },
+    {
+      "workers": 2,
+      "median_rows_per_second": 416532,
+      "best": 421461,
+      "worst": 408781,
+      "runs": 5,
+      "speedup": 1.66
+    },
+    {
+      "workers": 4,
+      "median_rows_per_second": 558964,
+      "best": 653513,
+      "worst": 547895,
+      "runs": 5,
+      "speedup": 2.23
+    }
+  ]
+}
