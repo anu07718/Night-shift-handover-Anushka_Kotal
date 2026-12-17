@@ -27,8 +27,10 @@ RECEIPT: DGP1.eyJ2IjoxLCJyIjoiMjMxMDU1IiwibiI6IkFudXNoa2EgS290YWwiLCJzIjoxNzk3Mj
 10. [HTTP API](#http-api)
 11. [What I cut](#what-i-cut)
 12. [Assumptions](#assumptions)
-13. [Tech stack](#tech-stack)
-14. [Project layout](#project-layout)
+13. [End-to-end workflow](#end-to-end-workflow)
+14. [Algorithms used](#algorithms-used)
+15. [Tech stack](#tech-stack)
+16. [Project layout](#project-layout)
 
 ---
 
@@ -327,6 +329,40 @@ The console's **Rule lab** does the same, as does `GET /api/whatif?incident_min_
 - An incident covers [first down interval, last down interval + 5 min). Incidents are merged only if they share time; touching is not enough. Merging touching ones too would also give 21 here.
 - "Fully inside" means window start ≤ incident start and incident end ≤ window end, after converting IST to UTC.
 - The late rows are accepted even though they break R2's 2-hour limit, because the change request says to apply them. In the live stream, a row that late would still be counted as `rows_later_than_allowed`.
+
+## End-to-end workflow
+
+```mermaid
+flowchart TD
+    A[Render build / local run] --> B[python -m nightshift.pipeline]
+    B --> C{Stream kpi_5min.csv<br/>row by row}
+    C --> D[Route by crc32 cell_id<br/>to N workers]
+    D --> E[Buffer until watermark<br/>passes interval + 2 h]
+    E --> F[R1 dedup → R3 traffic → R4 down runs<br/>R7 PRB → sleeping-cell detector]
+    F --> G[Coordinator: site merge R5,<br/>planned vs unplanned R6]
+    G --> H[(out/answers.json · results.json<br/>out/state checkpoint)]
+    H --> I[python -m nightshift.change<br/>late rows + new rules]
+    I --> J[(answers_after.json · data_after.js)]
+    H & J --> K[serve.py: console, JSON API, SSE live replay]
+    K --> L[Night-shift engineer:<br/>triage checklist, handover note, PDF]
+```
+
+## Algorithms used
+
+There is no trained ML model in this project on purpose: every decision is a deterministic, explainable rule that an on-call engineer can check by hand.
+
+| Problem | Algorithm | Where |
+|---|---|---|
+| Parallelism without locks | **Hash partitioning**: `crc32(cell_id) mod N` sends every row for a cell to the same worker process | `nightshift/pipeline.py` |
+| Late and out-of-order rows | **Event-time watermark with bounded lateness** (24 intervals = 2 h) before an interval is final | `nightshift/worker.py` |
+| Duplicate rows | **Last-writer-wins** de-duplication on the highest `ingest_seq` | `worker.py` |
+| Traffic from cumulative counters | **Counter delta with reset detection** (a falling counter means the cell restarted) | `worker.py` |
+| Outages | **Run-length detection** of consecutive `avail_sec = 0` intervals (≥ 2) | `worker.py` |
+| Site incidents | **Sort-and-sweep interval merge** of overlapping cell incidents per site | `pipeline.py` |
+| Planned vs unplanned | **Interval containment** test after IST → UTC conversion | `pipeline.py` |
+| Sleeping cells | **Causal anomaly detection** against a **seasonal (lag-288, same time yesterday) baseline**, with run-length and coverage thresholds | `worker.py` |
+| PRB utilisation | Per-vendor scaling + **NaN-skipping mean** | `worker.py` |
+| Change requests in ~0.1 s | **Incremental recompute** from an indexed checkpoint (seek to a cell's pickle offset); the incident rule becomes a filter over stored runs | `nightshift/change.py` |
 
 ## Tech stack
 
